@@ -55,12 +55,14 @@ Controlled unbiasedness audits match the independent 4096-spp MC-PT reference wi
 
 ## Release Downloads (`v0.4.0`)
 
+**December 8 refresh:** Both archives include a geometry-pass synchronization correction and expanded crash diagnostics. Clean startup at 1080p Native with default 2-bounce PT and three-scene PT smoke tests passed on the RTX 3090 with no reported Vulkan validation errors. The reported RTX 5060 first-frame device-loss crash still requires a retest on that machine; download the refreshed archive if you already have v0.4.0.
+
 The latest release is [**MaksimEngine v0.4.0**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/tag/v0.4.0) (December 8, 2026) for 64-bit Windows 10 and 11, packaged as two self-contained portable ZIPs:
 
 | Archive | Size | Included Scenes | SHA-256 |
 | :--- | ---: | :--- | :--- |
-| [**MaksimEngine-v0.4.0-Portable.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.4.0/MaksimEngine-v0.4.0-Portable.zip) | `79.49 MiB` | Boulder, Lighting Sandbox (3 & 64 emitters), Two-Room Sandbox, Cornell Box | `63C585F01380A5F62E1F80C7BBD939FCA941E4E7A07B4E53EE99916AC55111CC` |
-| [**MaksimEngine-v0.4.0-Portable-Sponza.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.4.0/MaksimEngine-v0.4.0-Portable-Sponza.zip) | `835.04 MiB` | Everything above + **Intel New Sponza (2022)** (base, Curtains, Ivy, Trees, Emissive Candles + 10k candle lights, 2K capped textures, CC BY 4.0 credits) | `072DF5FC29A5E77C05F4CB93BACEAACDDDB1771FB426C2D9DCBDD69A48201A6B` |
+| [**MaksimEngine-v0.4.0-Portable.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.4.0/MaksimEngine-v0.4.0-Portable.zip) | `79.79 MiB` | Boulder, Lighting Sandbox (3 & 64 emitters), Two-Room Sandbox, Cornell Box | `5E3C228C58EAADF202EA002FE049CA3D7A7AB3F22B0C5469B5EA552E3BA25B1F` |
+| [**MaksimEngine-v0.4.0-Portable-Sponza.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.4.0/MaksimEngine-v0.4.0-Portable-Sponza.zip) | `860.18 MiB` | Everything above + **Intel New Sponza (2022)** (base, Curtains, Ivy, Trees, Emissive Candles + 10k candle lights, 2K capped textures, CC BY 4.0 credits) | `5EA9195BBEE920780B8C1AACFEA743CDA21BEEB5284F1FD1E9A8941B934A5389` |
 
 **Quick start:** Extract your chosen ZIP into a writable folder (keeping `VK_game_engine.exe`, `engine.pak`, DLLs, `nvidia-notices/`, and any `assets/` folder together) and launch `VK_game_engine.exe`. Press **Esc** to switch scenes or open **Settings → Lighting & Upscaling**.
 

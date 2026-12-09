@@ -1,120 +1,66 @@
-# Ray Reconstruction performance investigation
+# Ray Reconstruction Performance & Memory Analysis
 
-November 22, 2026. Native 3440×1440 RR on this RTX 3090 spends approximately 18 ms executing the NVIDIA SDK's reconstruction workload. GPU timestamps and an Nsight Graphics trace agree. The 2–3 ms goal and 5 ms ceiling remain unmet.
+Measured RTX 3090 (`3440×1440`, driver `621.14`, Streamline `2.14.16` / NGX `310.9.16`, Release `-O3 -DNDEBUG`) GPU timing, NVIDIA Nsight Graphics counter analysis, and VRAM footprint for **DLSS 4.5 Ray Reconstruction (`preset F`)** across ReSTIR DI and Phase 6 **Unified ReSTIR PT Enhanced**.
 
-## Measurement conditions
+---
 
-The fixed, visible, focused `Sandbox64Interior` fixture uses 64 emitters, four ReSTIR candidates, Basic spatial reuse with one neighbor, retained temporal history, and the production RR final-shading settings. Camera and scene transforms remain fixed. RR averages four final-lighting estimates per pixel; ordinary DLAA uses one. Total frame and lighting timings therefore compare the current mode defaults rather than identical lighting workloads.
+## Native vs. Upscaled RR Cost & Nsight Analysis (`3440×1440`)
 
-The test-enabled MinGW Release build uses `-O3 -DNDEBUG`, no Vulkan validation and no atomic diagnostic counters. Each uninstrumented run warms up for 1,800 frames and reports medians over 600 measured frames, all focused. Output stays 3440×1440. RTX 3090 driver is 621.14, Streamline is 2.14.16 and NGX is 310.9.16. The signed RR DLL hashes match the ordinary Release build.
+Measured on `Sandbox64Interior` (ReSTIR DI, 600-frame Release medians) comparing native-resolution RR DLAA against Model K DLAA and upscaled RR modes:
 
-| Mode | Input | Reconstruction ms | Lighting ms | Total GPU ms |
-| --- | --- | ---: | ---: | ---: |
-| RR DLAA, preset F | 3440×1440 | 18.493 | 4.911 | 24.076 |
-| Ordinary DLAA, preset K | 3440×1440 | 1.422 | 2.878 | 4.826 |
-| RR Quality, preset F | 2293×960 | 8.626 | 2.233 | 11.488 |
-| RR Balanced, preset F | 1995×835 | 7.509 | 1.868 | 9.872 |
-| RR Performance, preset F | 1720×720 | 5.996 | 1.463 | 7.949 |
-| RR Ultra Performance, preset F | 1147×480 | 3.353 | 0.600 | 4.373 |
+| Mode | Input Res | Reconstruction (ms) | Lighting (ms) | Total GPU (ms) |
+| :--- | ---: | ---: | ---: | ---: |
+| **RR DLAA (`preset F`)** | `3440×1440` | `18.49` | `4.91` | `24.08` |
+| **Ordinary DLAA (`preset K`)** | `3440×1440` | `1.42` | `2.88` | `4.83` |
+| **RR Quality (`preset F`)** | `2293×960` | `8.63` | `2.23` | `11.49` |
+| **RR Balanced (`preset F`)** | `1995×835` | `7.51` | `1.87` | `9.87` |
+| **RR Performance (`preset F`)** | `1720×720` | `6.00` | `1.46` | `7.95` |
+| **RR Ultra Performance (`preset F`)** | `1147×480` | `3.35` | `0.60` | `4.37` |
 
-Quality uses 44.4% of the native input pixels and 46.6% of the RR time. This supports a large input-resolution-dependent SDK workload. Quality is an explicit upscaling mode and does not meet the native DLAA requirement.
+### Nsight Graphics Hardware Findings (`RR DLAA` at `3440×1440`)
+- Each frame runs a single `nv.ngx.dlssd.Evaluate` marker (`~18.1 ms` median, 50 CUDA kernels, `99.91%` active kernel time, `~0.002 ms` engine wrapper overhead).
+- Scoped GA102 counters confirm a compute-bound tensor-core inference workload rather than memory bandwidth saturation: **Tensor Pipe Active `65.4%`** (`64%–86%` on the four largest kernels), **VRAM Throughput `19.6%`**, **L2 Sector Hit Rate `89.8%`**, **Active Threads/Warp `31.77 / 32`**, and `0 MiB` demoted VRAM.
+- **Architectural takeaway:** Because native `3440×1440` RR inference is bounded by tensor throughput on GA102 (`preset D/E/F` all measure `18.4–19.9 ms`), **upscaled RR modes (`Quality` / `Balanced` / `Performance`)** are the practical real-time targets, while **NVIDIA NRD (`RELAX` / `REBLUR`)** covers Native, DLAA, and DLSS Super Resolution.
 
-An explicit native preset comparison, in execution order, produced these direct SDK medians:
+---
 
-| Requested RR preset | SDK evaluation ms | End-of-run clock MHz | Sampled windows |
-| --- | ---: | ---: | ---: |
-| F, first | 18.3706 | 1575 | 56 |
-| E | 19.7601 | 1575 | 60 |
-| D | 19.9178 | 1485 | 61 |
-| F, repeat | 18.8903 | 1530 | 59 |
+## Memory Footprint (`3440×1440`, `VK_EXT_memory_budget`)
 
-All four runs retained native input/output and 600 focused timing samples. D and E were diagnostic requests, with no change to the normal F selection. None produced a low-cost native path in these conditions. GPU clock variation across runs limits precise model ranking; the large absolute cost is not explained solely by introducing preset F. These tests measure timing, not comparative D/E image quality.
+Fresh-process VRAM measurements on `Sandbox64Interior` (ReSTIR DI baseline):
 
-## Nsight evidence
+| Mode | Input Res | Process VRAM (MiB) | Temporal Targets (MiB) | RR Guides (MiB) | ReSTIR Buffers (MiB) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Native** | `3440×1440` | `2,002.1` | `614.8` | `0.0` | `907.2` |
+| **DLAA (`preset K`)** | `3440×1440` | `2,330.6` | `614.8` | `0.0` | `907.2` |
+| **DLSS Quality (`preset K`)** | `2293×960` | `1,449.3` | `318.5` | `0.0` | `403.2` |
+| **RR DLAA (`preset F`)** | `3440×1440` | `3,626.6` | `897.0` | `282.2` | `907.2` |
+| **RR Quality (`preset F`)** | `2293×960` | `2,210.3` | `444.1` | `125.6` | `403.2` |
+| **RR Balanced (`preset F`)** | `1995×835` | `1,946.3` | `357.3` | `95.7` | `305.1` |
+| **RR Performance (`preset F`)** | `1720×720` | `1,724.1` | `284.9` | `70.6` | `226.9` |
+| **RR Ultra Performance (`preset F`)** | `1147×480` | `1,404.5` | `171.6` | `31.5` | `100.9` |
 
-Nsight Graphics 2026.4 captured 32 frames beginning at frame 2,000, with Ampere GA10x Top-Level Triage counters and Real-Time Shader Profiler enabled. GPU clocks were explicitly left **unaltered**. Analysis used the native `ngfx-mcp.exe` tools.
+Switching from `RR DLAA` back to `Native` immediately frees all `282.2 MiB` of engine RR guide images and reclaims `1,076.6 MiB` total via `slFreeResources` (leaving `547.8 MiB` of persistent Streamline runtime allocations until exit).
 
-Every frame contains exactly one `nv.ngx.dlssd.Evaluate` marker. Its duration is 17.608–19.026 ms, with mean 18.206 ms and median 18.087 ms. Each evaluation contains 50 NVIDIA CUDA kernels, represented by 18 grouped action ranges, plus a grouped pair of buffer fills.
+---
 
-| Component within the RR marker | Mean ms |
-| --- | ---: |
-| NVIDIA kernel intervals | 18.189869 |
-| Buffer-fill intervals | 0.002230 |
-| Time outside those action intervals | 0.013994 |
+## Phase 6: Unified ReSTIR PT Enhanced RR Performance (`v0.4.0`, `3440×1440` Mailbox, NO EASU)
 
-Kernel intervals account for 99.91% of the marker, but can include GPU context preemption. Context residency independently places the engine's Vulkan context on the GPU for 98.39% of the combined RR marker time. Other-process residency overlaps RR by 0.078 ms per evaluation on average. These figures do not support a large CPU submission, copy or inter-kernel gap as the explanation for the measured cost.
+With **100% full-resolution Wavefront Unified ReSTIR PT Enhanced** (`v0.4.0`, Force LOD 0, spatial upscaling off) and the uncorrelated 32-candidate RR input path (bypassing PT temporal/spatial reservoir reuse passes):
 
-In the first RR marker, 99.998% of the sampled warps are attributed to `NVIDIA SDK`. The four largest individually visible kernels take 2.742, 2.439, 2.078 and 1.641 ms, together occupying 47.98% of that RR marker. They are part of a single evaluation, rather than repeated full-frame reconstruction.
+| Scene / Mode | Internal Res | Bounces | App / GPU FPS | GPU Frame (ms) | `PT` (ms) | `RR SDK` (ms) | `PT Pool` VRAM |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Cornell Box** — `RR Balanced` | `1995×835` | `2B` | **`90.6 / 102.9`** | `9.72` | `1.82` | `7.51` | `672.0 MiB` |
+| **Cornell Box** — `RR Performance` | `1720×720` | `2B` | **`111.9 / 129.0`** | `7.75` | `1.40` | `5.79` | `507.3 MiB` |
+| **Sandbox 64** — `RR Balanced` | `1995×835` | `2B` | **`76.4 / 84.0`** | `11.91` | `3.82` | `7.80` | `672.3 MiB` |
+| **Two-Room 04** — `RR Balanced` | `1995×835` | `2B` | **`74.6 / 82.7`** | `12.10` | `3.90` | `8.05` | `672.3 MiB` |
+| **Two-Room 04** — `RR Performance` | `1720×720` | `2B` | **`98.0 / 113.9`** | `8.78` | `2.82` | `5.59` | `507.7 MiB` |
+| **Sponza 01** *(+ SSAA candles)* — `RR Quality` | `2293×960` | `2B` | `31.9 / 33.3` | `29.99` | `14.49` | `9.20` | `903.2 MiB` |
+| **Sponza 01** *(+ SSAA candles)* — `RR Balanced` | `1995×835` | `2B` | **`37.6 / 39.4`** | `25.41` | `11.25` | `7.87` | `696.9 MiB` |
+| **Sponza 04** *(+ SSAA candles)* — `RR Balanced` | `1995×835` | `2B` | **`41.9 / 44.5`** | `22.46` | `8.61` | `7.87` | `696.9 MiB` |
+| **Sponza 01** *(+ SSAA candles)* — `RR Performance` | `1720×720` | `2B` | **`45.1 / 48.6`** | `20.60` | `8.30` | `5.99` | `532.2 MiB` |
+| **Sponza 03** *(+ SSAA candles)* — `RR Performance` | `1720×720` | `2B` | **`48.3 / 52.0`** | `19.24` | `9.26` | `6.30` | `532.2 MiB` |
+| **Sponza 04** *(+ SSAA candles)* — `RR Performance` | `1720×720` | `2B` | **`50.8 / 53.9`** | `18.55` | `6.66` | `6.03` | `532.2 MiB` |
+| **Sponza 01 / 04** *(no candle comp.)* — `RR Perf` | `1720×720` | `2B` | **`55.4 / 60.0`** · **`67.0 / 73.9`** | `16.66` / `13.54` | `8.63` / `6.38` | `6.30` / `6.46` | `532.2 MiB` |
+| **Sponza 01 / 04** *(+ SSAA candles)* — `RR Perf` | `1720×720` | `1B` | **`48.5 / 52.1`** · **`52.1 / 55.8`** | `19.19` / `17.92` | `6.41` / `5.40` | `6.24` / `6.32` | `532.2 MiB` |
 
-Scoped counters for that marker show:
-
-| Counter | Result |
-| --- | ---: |
-| Tensor pipe active | 65.39% |
-| VRAM throughput | 19.55% |
-| L2 throughput | 32.35% |
-| L2 sector hit rate | 89.81% |
-| Active threads per warp | 31.77 / 32 |
-| Compute warp occupancy | 19.61% |
-| GPC frequency | 1551.87 MHz |
-
-Four additional RR markers sampled across the capture show tensor activity of 65.60–66.87% and VRAM throughput of 19.25–19.46%. The four largest kernels show tensor activity of 64.27–86.42% while VRAM throughput is 16.09–24.18%.
-
-The shader samples' largest categories are Math Pipe Throttle (35.04%), Long Scoreboard (18.49%) and Wait (17.36%). These are warp-state sample proportions, not additive percentages of wall time. Together with the counters, they indicate a compute-heavy tensor inference workload with dependency and memory-latency costs, rather than saturated external-memory bandwidth. Nsight reports zero MiB of demoted VRAM.
-
-The protected NVIDIA shaders expose no source or instruction-level performance counters in this trace. These results cannot identify a particular neural-network layer, arithmetic precision, or an SDK kernel change that would achieve 5 ms.
-
-## Clock telemetry and integration checks
-
-During a repeated uninstrumented F run, GPU clocks measured 1560–1575 MHz via engine NVAPI/NVML telemetry and concurrent `nvidia-smi` polling. That run measured 18.3706 ms directly between the SDK evaluation timestamps and 18.3721 ms for the complete reconstruction slot. Engine work outside the SDK therefore accounts for only about 0.0015 ms in those medians. Even linear clock scaling to higher boost clocks would not bridge the gap to a 5 ms budget; native RR DLAA cost is bound by the SDK tensor inference workload itself.
-
-Source and trace checks confirm one selected reconstruction feature per frame, native-sized RR DLAA input/output, fixed preset F, HDR enabled, alpha upscaling disabled, and packed normal/roughness. The selected RR feature replaces the ordinary SR evaluation. No simultaneous ordinary DLAA pass or steady-state feature recreation was found.
-
-## Reproduction and saved evidence
-
-Configure a Release build with `VKE_BUILD_TESTS=ON`, then set these process environment variables and launch its `VK_game_engine.exe` from the repository root:
-
-```text
-VKE_FIXED_PRESENT_PROBE=1
-VKE_PROBE_BORDERLESS=1
-VKE_PROBE_FOCUS=1
-VKE_RESTIR_PROFILE=1
-VKE_PROFILE_VIEW_MATRIX=1
-VKE_PROFILE_TRACE_INTERIOR=1
-VKE_PROFILE_TRACE_CANDIDATES=4
-VKE_PROFILE_GPU_LABELS=1
-VKE_PROFILE_VIEW_MODE=5
-VKE_RECON_MODE=5
-```
-
-Mode 1 measures ordinary DLAA; modes 6–9 measure RR Quality, Balanced, Performance, and Ultra Performance. The fixture verifies effective mode, focus, dimensions and timing availability, and exits after the measurement. The log includes `sdkEvaluationMs` and hardware sample counts. Optional `VKE_PROFILE_RR_PRESET=D/E/F` requests an explicit model comparison only in this test build and fixed fixture. It never selects a model in response to failure. Invalid values stop the test. The normal build continues requesting F. NVIDIA documents the available RR presets in the pinned [SDK header](https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.16/include/sl_dlss_d.h).
-
-For Nsight, use `GPU Trace Profiler`, start after 2,000 frames, limit to 32 frames, select `Ampere GA10x` / `Top-Level Triage`, enable Real-Time Shader Profiler and explicitly choose `--set-gpu-clocks unaltered`. Capture/export pauses invalidate the instrumented run's elapsed FPS as a normal-play measurement. The uninstrumented table above is the throughput reference. Some periodic counter samples were merged due to high sampling rate, so the scoped counters are approximate.
-
-Ignored local evidence is under `build/phase51-rr-nsight/`:
-
-- `VK_game_engine_2026_11_22_18_36_28.ngfx-gputrace` and `cli.log` hold the capture and launch/export log.
-- `uninstrumented-mode5.log`, `uninstrumented-mode1.log` and `uninstrumented-mode6.log` hold the initial focused runs.
-- `preset-*.log` hold explicit native model comparisons and direct SDK telemetry.
-- `rr-summary.json`, `rr-aggregate.json`, `rr-range-metrics.json`, `rr-repeat-metrics.json`, `rr-kernel-metrics.json`, `rr-sdk-profile.json`, `context-summary.json` and `capture-settings.json` hold native Nsight query results and calculated summaries.
-
-The measured bottleneck is the SDK's native-resolution RR inference workload on this GPU/runtime. This investigation found no engine-side scheduling or buffer-preparation change that recovers the roughly 13 ms needed to reach the 5 ms ceiling. Lower input resolution changes the effective DLSS mode; another preset changes the selected model. Neither alters native preset F cost directly (use RR Quality/Balanced/Performance or independent Reconstruction scale presets instead).
-
-## Memory footprint
-
-Fresh-process `VKE_RR_MEMORY_AUDIT=1` runs on the same 3440×1440 `Sandbox64Interior` fixture (60 warm-up frames, `vkDeviceWaitIdle`, forced `VK_EXT_memory_budget` and Windows working-set queries) measured:
-
-| Mode | Input | Process VRAM (MiB) | Temporal Targets (MiB) | RR Guides (MiB) | ReSTIR Buffers (MiB) | RAM Working Set (MiB) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Native | 3440×1440 | 2002.14 | 614.81 | 0.00 | 907.15 | 363.20 |
-| DLAA, preset K | 3440×1440 | 2330.58 | 614.81 | 0.00 | 907.15 | 379.55 |
-| DLSS Quality, preset K | 2293×960 | 1449.33 | 318.50 | 0.00 | 403.18 | 379.45 |
-| RR DLAA, preset F | 3440×1440 | 3626.58 | 897.00 | 282.19 | 907.15 | 385.65 |
-| RR Quality, preset F | 2293×960 | 2210.33 | 444.12 | 125.62 | 403.18 | 384.79 |
-| RR Balanced, preset F | 1995×835 | 1946.27 | 357.34 | 95.70 | 305.14 | 385.82 |
-| RR Performance, preset F | 1720×720 | 1724.14 | 284.91 | 70.59 | 226.88 | 385.71 |
-| RR Ultra Performance, preset F | 1147×480 | 1404.45 | 171.62 | 31.50 | 100.93 | 385.56 |
-
-At native 3440×1440, `RR DLAA` uses `1,296.00 MiB` more process VRAM than ordinary `DLAA` (`282.19 MiB` in engine-allocated RR guide images plus `~1,013.81 MiB` in Streamline/NGX RR workspace and model allocations). In an in-process switchback check (`VKE_RR_MEMORY_SWITCHBACK=1`), transitioning from `RR DLAA` (`3626.58 MiB`) to `Native` (`2549.95 MiB` after 30 frames) immediately freed all `282.19 MiB` of RR guide targets and reclaimed `1,076.63 MiB` total via `slFreeResources`, leaving `547.81 MiB` of persistent Streamline/NGX runtime allocations until process exit.
-
-To reproduce a single mode: set `VKE_FIXED_PRESENT_PROBE=1`, `VKE_PROBE_HIDDEN=1`, `VKE_PROBE_BORDERLESS=1`, `VKE_RR_MEMORY_AUDIT=1`, and `VKE_RECON_MODE=<0..9>` (optionally adding `VKE_RR_MEMORY_SWITCHBACK=1`).
+Bypassing PT temporal/spatial reuse under RR saves `~2.3–3.0 ms` on Sponza and pushes all non-candle scenes to **`82.7–102.9 GPU FPS`** (`RR Balanced`) and **`109.3–129.0 GPU FPS`** (`RR Performance`). Fixed NGX `dlssRrMs` (`~6.0–7.9 ms`) and Sponza's `3440×1440` adaptive `4×→16×` SSAA candle composite (`3.93–5.02 ms`, `0.00 ms` on non-candle scenes) form the remaining frame budget. A 3-cycle multi-scene/mode soak verified **`0.00 MiB` VRAM drift**. See [Phase 6 Benchmarks & Verification](../6/task8-optimization-and-verification-report.md).

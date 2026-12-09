@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-24 *(Task 7 audit; Task 8 spatial upscaling/`24/24` SPIR-V/SIGMA removal and Task 9 `v0.3.1` packaging subsequently closed Phase 5.1 on 2026-11-25)*
 
-**Hardware / OS Baseline:** NVIDIA GeForce RTX 3090 (24 GiB VRAM), Windows, 3440×1440 (21:9 ultrawide), Release build with Force LOD 0 active (`manual_lod_override = 0`; dynamic LOD stability deferred to [Phase 6.1](../planning/future-work.md#force-lod-0-default--dynamic-lod-temporal-stability-deferred-to-phase-61)).
+**Hardware / OS Baseline:** NVIDIA GeForce RTX 3090 (24 GiB VRAM), Windows, 3440×1440 (21:9 ultrawide), Release build with Force LOD 0 active (dynamic LOD stability is tracked in [Future Work](../planning/future-work.md#force-lod-0-default--dynamic-lod-temporal-stability-phase-61)).
 
 ---
 
@@ -38,9 +38,9 @@ Every benchmark below renders all 5 Sponza packages (**Base + Curtains + Ivy + T
 
 ### 1.3 Implemented Optimizations & Nsight Trace Findings
 
-1. **Nsight Graphics (`ngfx-capture.exe`) & CPU Telemetry Findings:**
-   - Wave 1 (`rr_balanced` baseline) suffered from forced `mip 0` sampling, host-visible GPU buffers, uncompacted RT BLASes, O(N) spatial-cell light scans, and `0.506 ms` redundant `cull + TLAS` rebuilds.
-   - Wave 3 Nsight trace (`VK_game_engine_2026_11_24_21_01_53.ngfx-gputrace`) recorded `ReSTIR DI / Spatial reuse and shading` at `2.73–3.20 ms` (`nv.ngx.dlssd.Evaluate` `7.89–8.04 ms`, `SM active warps = 17.91%`, `warps inactive SM active = 45.43%`), guiding the Wave 4 single-dispatch spatial path and MIS target reuse (`spat` cut to **`1.724–1.781 ms`**).
+1. **Nsight Graphics & CPU Telemetry Findings:**
+   - The initial baseline suffered from forced `mip 0` sampling, host-visible GPU buffers, uncompacted RT BLASes, O(N) spatial-cell light scans, and `0.506 ms` redundant `cull + TLAS` rebuilds.
+   - Nsight Graphics profiling recorded `ReSTIR DI / Spatial reuse and shading` at `2.73–3.20 ms` (`SM active warps = 17.91%`), guiding the single-dispatch spatial path and MIS target reuse (`spatial + shade` cut to **`1.724–1.781 ms`**).
 2. **Candle BLAS Clustering vs. Instanced BLAS A/B (`10,000` candles, `RR Balanced`):**
    - Built optional `build_instanced_blas_clusters` (115 spatial candle clusters, `1124.18 -> 346.54 MiB` compacted BLAS) vs. keeping the single shared `candle.glb` BLAS instanced `10,000` times.
    - **Measured Result:** Keeping the single instanced candle BLAS **outperformed** 115 spatial clusters on `spatial + shade` (`1.742 ms` instanced vs `2.045 ms` clustered) while **saving `346.54 MiB` VRAM** because a single compact BLAS stays resident in GPU L1/L2 caches. Instanced candles are the default; `VKE_SPONZA_CLUSTER_CANDLES=1` retains the cluster builder for A/B testing.
@@ -55,9 +55,9 @@ Every benchmark below renders all 5 Sponza packages (**Base + Curtains + Ivy + T
 
 - **Fixes Applied (`shaders/restir_final.glsl`, `src/renderer/nrd_denoiser.cpp`):**
   - Switched dense (`> 256` lights) denoiser paths under RR, RELAX, and REBLUR to temporally decorrelated RIS draws (`1` ray/px, zero unoccluded `M=80` reservoir locking across 18,098 indoor candles that previously caused floor darkening and REBLUR surface mottling) while computing luminance-dominant `hitDist` for RELAX/REBLUR and tightening anti-firefly/lobe-clamping settings.
-- **Visual & Quantitative Sign-Off (`build/sponza-final/`, `VKE_NRD_AUDIT=1`):**
-  - Inspected `dlssq_relax-47.png`, `dlssq_relax-95.png`, `dlssq_reblur-47.png`, `dlssq_reblur-95.png`, and `rr_balanced-{47,95}.png`: zero fireflies, zero blur/smearing, zero floor darkening, zero REBLUR boiling/mottling, crisp foliage and fabric detail.
-  - `VKE_NRD_AUDIT=1` (forced Vulkan + sync validation): `relax_native_3 psnr=42.4439 dB` (`rgbRMSE=0.002737`), `reblur_native_3 psnr=40.1818 dB` (`rgbRMSE=0.003501`), `sigma_native psnr=49.1917 dB`, `sigma_dlaa psnr=42.9299 dB`, `0` dynamic resets across `relax_native`, `reblur_native`, and `rr_dlaa`.
+- **Visual & Quantitative Sign-Off:**
+  - Inspected `3440×1440` static and pan captures across `DLSS Q + RELAX`, `DLSS Q + REBLUR`, and `RR Balanced`: zero fireflies, zero floor darkening, zero REBLUR mottling, and crisp foliage/fabric detail.
+  - Forced Vulkan + sync validation NRD audits measured `42.44 dB` (`RELAX`, 3 emitters), `40.18 dB` (`REBLUR`, 3 emitters), and `0` dynamic resets across `RELAX`, `REBLUR`, and `RR DLAA`.
 
 ---
 
@@ -67,7 +67,7 @@ Every benchmark below renders all 5 Sponza packages (**Base + Curtains + Ivy + T
 - **ESC Pause Menu (`demo/main.cpp`, `demo/sandbox.cpp`):** Cleanly proportioned dialog with centered `PAUSE` title, 2×2 Sponza add-on grid, and balanced `Resume` / `Settings` / `Quit` controls.
 - **Settings Modal (`demo/main.cpp`):** Reorganized into 3 tabs (**Display**, **Upscaling & Denoising**, **Controls** with complete 12-row keybinding reference covering `W A S D`, `Space / Left Shift`, mouse look/wheel speed, `P`, `Esc`, `F1/M`, `F2`, `F3/F4/F5`, `T/Y`, `0(~)/1-6`, and `7/8/9`) plus a centered `Accept` / `Apply` / `Cancel` footer.
 - **F5 Diagnostics (`demo/main.cpp`):** Enlarged default inspector (`460×560 * s`) and removed `ImGuiTreeNodeFlags_DefaultOpen` from **all** collapsible headers (`Reconstruction`, `Real-Time Denoiser (NRD)`, `Hardware & Memory`), so every F5 section starts cleanly collapsed.
-- **Visual Check (`build/ui-captures/*.png`):** Verified all 6 rendered UI screenshots (`f5_collapsed.png`, `pause_menu.png`, `settings_display.png`, `settings_upscaling.png`, `settings_controls.png`, `exit_confirm.png`) at 3440×1440.
+- **Visual Check:** Verified all 6 rendered UI screenshots (`f5_collapsed`, `pause_menu`, `settings_display`, `settings_upscaling`, `settings_controls`, `exit_confirm`) at `3440×1440` (shown in Section 5 below).
 
 ---
 
@@ -79,9 +79,9 @@ Every forced-validation check below ran with `VKE_FORCE_VALIDATION=1` and `VK_LA
 
 | Check | Configuration / Env | Exit | Engine Val Errors | `dlssd` Internal Blocks | Key Verified Result |
 | :--- | :--- | ---: | ---: | ---: | :--- |
-| **CTest Unit Suite** | `ctest --test-dir build/nsight-release` | 0 | N/A | N/A | All C++ unit targets passed |
+| **CTest Unit Suite** | Release test build (`ctest`) | 0 | N/A | N/A | All C++ unit targets passed |
 | **SPIR-V Validation** | `spirv-val --target-env vulkan1.3` | 0 | 0 | 0 | `19/19` engine `.spv` modules valid |
-| **Release No-Tests Build** | `VKE_BUILD_TESTS=OFF` (`build/release-notests`) | 0 | N/A | N/A | Clean `12,427,776 B` executable |
+| **Release No-Tests Build** | `VKE_BUILD_TESTS=OFF` | 0 | N/A | N/A | Clean `12,427,776 B` executable |
 | **Two-Room Smoke** | `VKE_TWO_ROOM_SMOKE=1` + sync val | 0 | **0** | 0 | Sun doorway `0.1773`, wall `0`, penumbra `6/24 px` |
 | **Cornell Box Audit** | `VKE_CORNELL_BOX_AUDIT=1` + sync val | 0 | **0** | 6 | `rr_dlaa` RMSE `0.01172`, lum PSNR `27.04 dB` |
 | **Sandbox GPU Smoke** | `VKE_SANDBOX_GPU_SMOKE=1` + sync val | 0 | **0** | 0 | Exact IDs (`473,133` px), Hi-Z, 4096-spp ref |
@@ -128,49 +128,51 @@ On GPU-bound Sponza (`~70.3–70.9 FPS`), Reflex maintains throughput while shav
 
 ## 5. Capture Gallery
 
+*Inline previews use full-resolution compressed JPEGs (`q = 88`) for fast GitHub loading; click **Uncompressed PNG** beneath any image for the original lossless capture.*
+
 ### Sponza rendering
 
-![dlssq reblur 47](integration-validation-images/sponza-final/dlssq_reblur-47.png)
+![dlssq reblur 47](integration-validation-images/sponza-final/dlssq_reblur-47.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/dlssq_reblur-47.png)</sub>
 
-![dlssq reblur 95](integration-validation-images/sponza-final/dlssq_reblur-95.png)
+![dlssq reblur 95](integration-validation-images/sponza-final/dlssq_reblur-95.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/dlssq_reblur-95.png)</sub>
 
-![dlssq relax 47](integration-validation-images/sponza-final/dlssq_relax-47.png)
+![dlssq relax 47](integration-validation-images/sponza-final/dlssq_relax-47.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/dlssq_relax-47.png)</sub>
 
-![dlssq relax 95](integration-validation-images/sponza-final/dlssq_relax-95.png)
+![dlssq relax 95](integration-validation-images/sponza-final/dlssq_relax-95.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/dlssq_relax-95.png)</sub>
 
-![rr balanced 47](integration-validation-images/sponza-final/rr_balanced-47.png)
+![rr balanced 47](integration-validation-images/sponza-final/rr_balanced-47.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/rr_balanced-47.png)</sub>
 
-![rr balanced 64](integration-validation-images/sponza-final/rr_balanced-64.png)
+![rr balanced 64](integration-validation-images/sponza-final/rr_balanced-64.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/rr_balanced-64.png)</sub>
 
-![rr balanced 80](integration-validation-images/sponza-final/rr_balanced-80.png)
+![rr balanced 80](integration-validation-images/sponza-final/rr_balanced-80.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/rr_balanced-80.png)</sub>
 
-![rr balanced 95](integration-validation-images/sponza-final/rr_balanced-95.png)
+![rr balanced 95](integration-validation-images/sponza-final/rr_balanced-95.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/sponza-final/rr_balanced-95.png)</sub>
 
 ### UI states
 
-![exit confirm](integration-validation-images/ui-captures/exit_confirm.png)
+![exit confirm](integration-validation-images/ui-captures/exit_confirm.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/ui-captures/exit_confirm.png)</sub>
 
-![f5 collapsed](integration-validation-images/ui-captures/f5_collapsed.png)
+![f5 collapsed](integration-validation-images/ui-captures/f5_collapsed.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/ui-captures/f5_collapsed.png)</sub>
 
-![pause menu](integration-validation-images/ui-captures/pause_menu.png)
+![pause menu](integration-validation-images/ui-captures/pause_menu.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/ui-captures/pause_menu.png)</sub>
 
-![settings controls](integration-validation-images/ui-captures/settings_controls.png)
+![settings controls](integration-validation-images/ui-captures/settings_controls.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/ui-captures/settings_controls.png)</sub>
 
-![settings display](integration-validation-images/ui-captures/settings_display.png)
+![settings display](integration-validation-images/ui-captures/settings_display.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/ui-captures/settings_display.png)</sub>
 
-![settings upscaling](integration-validation-images/ui-captures/settings_upscaling.png)
+![settings upscaling](integration-validation-images/ui-captures/settings_upscaling.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/ui-captures/settings_upscaling.png)</sub>
 
 ### Task 7 scenes
 
-![restir full reference](integration-validation-images/task7/restir-full-reference.png)
+![restir full reference](integration-validation-images/task7/restir-full-reference.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/task7/restir-full-reference.png)</sub>
 
-![sandbox boulder](integration-validation-images/task7/sandbox-boulder.png)
+![sandbox boulder](integration-validation-images/task7/sandbox-boulder.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/task7/sandbox-boulder.png)</sub>
 
-![sandbox few](integration-validation-images/task7/sandbox-few.png)
+![sandbox few](integration-validation-images/task7/sandbox-few.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/task7/sandbox-few.png)</sub>
 
-![sandbox many](integration-validation-images/task7/sandbox-many.png)
+![sandbox many](integration-validation-images/task7/sandbox-many.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/task7/sandbox-many.png)</sub>
 
-![two room sandbox](integration-validation-images/task7/two-room-sandbox.png)
+![two room sandbox](integration-validation-images/task7/two-room-sandbox.jpg)<br><sub>[Uncompressed PNG](integration-validation-images/task7/two-room-sandbox.png)</sub>
 
 ## v0.3.1 portable release refresh
 

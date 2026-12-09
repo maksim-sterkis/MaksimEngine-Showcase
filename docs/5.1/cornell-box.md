@@ -29,7 +29,7 @@ Multiply XYZ by the following matrix and store linear sRGB values in glTF.
 | Green | `(0.067920, 0.398722, 0.086265)` |
 | Emitter radiance | `(20.726452, 10.861242, 2.772402)` |
 
-The GLB stores emission as `emissiveFactor = (1, 0.524028, 0.133762)` multiplied by `KHR_materials_emissive_strength = 20.726452`. The shared area sampler evaluates Cornell Box surfaces as Lambertian (`albedo / π`). The renderer multiplies RGB reflectance and emission, an approximation to multiplying the underlying spectra. Direct visibility accounts for the block shadows. Indirect illumination and color bleeding from the physical photographs require GI.
+The GLB stores emission as `emissiveFactor = (1, 0.524028, 0.133762)` multiplied by `KHR_materials_emissive_strength = 20.726452`. The shared area sampler evaluates Cornell Box surfaces as Lambertian (`albedo / π`). The renderer multiplies RGB reflectance and emission, an approximation to multiplying the underlying spectra. Direct visibility accounts for the block shadows. Indirect illumination and color bleeding are implemented in `v0.4.0` (`4096-spp` `N=8` MC reference and real-time Unified ReSTIR PT Enhanced; see [ReSTIR PT Enhanced](../rendering/restir_pt.md) and the [Phase 6 Gallery](../6/6-images.md)).
 
 ## Direct-lighting audit
 
@@ -43,15 +43,4 @@ The test-enabled Release build ran on an RTX 3090 with driver `621.14` at `1280 
 | ReSTIR DI + NRD REBLUR Native | 0.00361 | 38.29 dB | 0.9802 |
 | ReSTIR DI + DLSS 4.5 RR DLAA, preset F | 0.01167 | 27.09 dB | 1.0012 |
 
-The audit also checks that the scene registers exactly two emissive triangles, that switching off emission leaves the diffuse receivers dark, and that returning to Boulder clears the Cornell Box geometry and lighting. Vulkan synchronization validation reported the previously documented first-evaluation hazards and layout errors on NGX-owned images during RR. The other four modes completed without validation reports. [Ray Reconstruction validation status](../rendering/dlss_integration.md#experimental-dlss-45-ray-reconstruction)
-
-Run from the repository root after building with `VKE_BUILD_TESTS=ON`. The audit writes `build/cornell/metrics.csv` and PNGs with mode output, reference, and four-times absolute RGB error from left to right.
-
-```powershell
-$env:VKE_CORNELL_BOX_AUDIT = '1'
-$env:VKE_FIXED_PRESENT_PROBE = '1'
-$env:VKE_PROBE_HIDDEN = '1'
-$env:VKE_FORCE_VALIDATION = '1'
-$env:VK_LAYER_VALIDATE_SYNC = '1'
-.\build\VK_game_engine.exe
-```
+The audit also confirms that the scene registers exactly two emissive triangles, that disabling emission leaves the diffuse receivers dark, and that returning to Boulder clears the Cornell Box geometry and lighting. All engine-owned passes completed forced Vulkan synchronization validation with `0` errors (with only the upstream first-frame `sl.dlss_d` notice noted in [DLSS 4.5 Ray Reconstruction](../rendering/dlss_integration.md#dlss-45-ray-reconstruction)).

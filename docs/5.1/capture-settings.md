@@ -1,6 +1,6 @@
 # Two-room Lighting Sandbox capture settings
 
-These Phase 5.1 images are the direct-lighting baselines for the [Phase 6 ReSTIR GI comparison](../roadmap.md#phase-6-restir-gi).
+These Phase 5.1 images are the direct-lighting baselines for the [Phase 6 ReSTIR PT Enhanced gallery](../6/6-images.md).
 
 ## Camera views
 
@@ -20,4 +20,4 @@ Positions and look-at targets are world-space `(x, y, z)` in meters. Use Y up, z
 - Use **DLAA Ray Reconstruction** (DLSS 4.5 model F), at native resolution with NRD off. Reset temporal history at each camera cut and capture after 95 successful RR evaluations at the new view.
 - Read back the resolved HDR image without UI and use the engine's ACES tone curve and 2.2 display gamma for the PNGs.
 
-For Phase 6, capture each view with ReSTIR GI off and on in the same build using these settings. Compare each pair side by side for indirect lighting and color bleeding, and keep the four Phase 5.1 PNGs as the historical reference.
+For Phase 6, capture each view with Direct Only (ReSTIR DI) and ReSTIR PT Enhanced in the same build using these settings. Compare each pair side by side for indirect lighting and color bleeding, and keep the four Phase 5.1 PNGs as the historical reference. *(Completed Phase 6 `DI` vs. `1B`/`2B`/`4B` ReSTIR PT Enhanced and `N=8` 4096-spp ground-truth captures for all four views are published in [docs/6/6-images.md](../6/6-images.md).)*

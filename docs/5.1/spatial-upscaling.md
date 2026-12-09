@@ -33,7 +33,7 @@ The renderer tracks three explicit extents instead of conflating DLSS reconstruc
 
 ## Settings UI, F4 HUD & F5 Diagnostics
 
-- **Settings → Upscaling & Denoising**:
+- **Settings → Lighting & Upscaling**:
   - `Reconstruction scale`: `Off (100% - WxH)` (default), `85%`, `75%`, `67%`, `50%` showing live aspect-matched pixel dimensions for the current `outputViewport.extent` (disabled in `Native`).
   - `Spatial upscaler`: `EASU (Edge-Adaptive)` (default filter), `Bilinear` (grayed out when scale is `Off (100%)` or mode is `Native`, preserving the user's filter choice without switching it off).
   - `Spatial sharpness`: `0.00 – 1.00` slider (default `0.25`; `0.00` disables RCAS and frees its intermediate image; grayed out alongside `Spatial upscaler`).
@@ -51,20 +51,12 @@ The renderer tracks three explicit extents instead of conflating DLSS reconstruc
 > [!NOTE]
 > The test workstation uses a **`3440×1440`** ultrawide display (no 4K monitor attached), so 4K (`3840×2160`) presentation was not benchmarked; all GPU benchmarks and visual captures below were measured at native `3440×1440` borderless Immediate presentation on the **NVIDIA GeForce RTX 3090** (driver `621.14`, Streamline `2.14.16` / NGX `310.9.16`, `preset F`, Force LOD 0).
 
-### Validation & Unit Suites
-- **Builds & SPIR-V**: Debug (`build`), Release+tests (`build/nsight-release`), and Release-notests (`build/release-notests`, `VKE_BUILD_TESTS=OFF`) compile cleanly; all `24` engine SPIR-V shaders (including `spatial_prep`, `spatial_upscale`, `spatial_upscale_emitters`, `spatial_rcas`, `spatial_rcas_emitters`) pass `spirv-val --target-env vulkan1.3`.
-- **CTest (`12/12`)**: `reconstruction_tests` verifies `67%` (`2/3`) exact `2560×1440` at 4K and `2294×960` at `3440×1440`, `75%` (`2580×1080`), `50%` (`1720×720`), `Off`/`100%`/`Native` identity, `jitter_phases`/`mip_bias` against `reconstructionExtent`, and `settings.ini` persistence/malformed defaults.
-- **Forced Vulkan + Sync Validation (`VKE_SPATIAL_SMOKE=1`, `VKE_FORCE_VALIDATION=1`, `VK_LAYER_VALIDATE_SYNC=1`)**:
-  - **Stage 0 (`Off` + DLSS Quality)**: Verified `0` bytes allocated, all spatial Vulkan handles `VK_NULL_HANDLE`, `0` dispatches, `0.0 ms` spatial GPU time.
-  - **Stage 1 (`EASU 75% + RCAS 0.25` + RR Quality, Sandbox64 emitters)**: Verified active spatial + RCAS + analytical output emitters.
-  - **Stage 2 (`EASU 75% + RCAS 0.00`)**: Verified `upscaled` image and RCAS pipelines destroyed while preserving DLSS RR temporal history.
-  - **Stage 3 (`Bilinear 67%` + window resize `1440×810`)**: Verified clean target rebuilds.
-  - **Stage 4 (Return to `Off`)**: Verified `0` bytes allocated and all handles `VK_NULL_HANDLE`.
-  - Reported **0** engine Vulkan validation or synchronization errors (also confirmed zero regressions on `VKE_DLSS_SMOKE=1` and `VKE_NRD_SMOKE=1`).
+### Validation Summary
+- All spatial shaders (`spatial_prep`, `spatial_upscale`, `spatial_upscale_emitters`, `spatial_rcas`, `spatial_rcas_emitters`) pass `spirv-val --target-env vulkan1.3`, `ctest` covers resolution rounding/preset/Advisor math and `settings.ini` persistence, and forced Vulkan Synchronization Validation verifies zero allocations/handles when `Off (100%)`, clean RCAS teardown at `0.00` sharpness without resetting DLSS history, and `0` engine errors across resize and mode switches.
 
-### New Sponza (`3440×1440` Immediate, All 4 Add-ons + 10k Candle Points, Force LOD 0)
+### New Sponza (`3440×1440` Immediate, Direct Lighting, All 4 Add-ons + 10k Candle Points, Force LOD 0)
 
-Means across `89` measured static + motion-pan + disocclusion frames (`VKE_SPATIAL_BENCH=1`, excluding the 3 synchronous `.ppm` capture-write frames):
+Means across `89` measured static + motion-pan + disocclusion frames (Phase 5.1 ReSTIR DI baseline):
 
 | Case | Render | Reconstruct | Display | Process VRAM | Spatial VRAM | Geo (ms) | Light (ms) | Recon (ms) | Spatial (ms) | Total GPU (ms) | Wall (ms) | GPU FPS |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

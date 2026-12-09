@@ -1,103 +1,95 @@
-# VK Game Engine
+# MaksimEngine (VK Game Engine)
 
 <p align="center">
-  <img src="docs/5.1/images/sponza-01-main-atrium.png" alt="Intel New Sponza Main Atrium - DLSS 4.5 Ray Reconstruction Quality (3440x1440)" width="48.5%" />
-  <img src="docs/5.1/images/sponza-03-lion-archway.png" alt="Intel New Sponza Lion Archway - DLSS 4.5 Ray Reconstruction Quality (3440x1440)" width="48.5%" />
+  <img src="docs/6/images/gallery/sponza-01-main-atrium-pt-rrq.jpg" alt="Intel New Sponza Main Atrium — 2-Bounce ReSTIR PT Enhanced + DLSS 4.5 RR Quality (3440x1440)" width="48.5%" />
+  <img src="docs/6/images/gallery/sponza-03-lion-archway-pt-rrq.jpg" alt="Intel New Sponza Lion Archway — 2-Bounce ReSTIR PT Enhanced + DLSS 4.5 RR Quality (3440x1440)" width="48.5%" />
   <br/>
-  <img src="docs/5.1/images/sponza-06-atrium-overview.png" alt="Intel New Sponza Atrium Overview - DLSS 4.5 Ray Reconstruction Quality (3440x1440)" width="48.5%" />
-  <img src="docs/5.1/images/sponza-08-vaulted-aisle.png" alt="Intel New Sponza Ground-Floor Vaulted Aisle - DLSS 4.5 Ray Reconstruction Quality (3440x1440)" width="48.5%" />
+  <img src="docs/6/images/gallery/sponza-04-upper-colonnade-pt-rrq.jpg" alt="Intel New Sponza Upper Colonnade — 2-Bounce ReSTIR PT Enhanced + DLSS 4.5 RR Quality (3440x1440)" width="48.5%" />
+  <img src="docs/6/images/gallery/two-room-04-pt-2b-rrq.jpg" alt="Two-Room Sandbox Doorway Sun Bounce — 2-Bounce ReSTIR PT Enhanced + DLSS 4.5 RR Quality (3440x1440)" width="48.5%" />
 </p>
 <p align="center">
-  <sub>Intel New Sponza (2022) — all add-ons + 10k candle point lights, DLSS 4.5 Ray Reconstruction Quality (3440×1440, spatial upscaling off) · <a href="docs/5.1/5.1-images.md">View full Phase 5.1 photo collection →</a></sub>
+  <sub><b>v0.4.0</b> — Full-Resolution 2-Bounce Unified ReSTIR PT Enhanced + ReSTIR-PG + DLSS 4.5 Ray Reconstruction (3440×1440, Intel New Sponza 32.4M tris + 10k candles &amp; Two-Room Sandbox) · <a href="docs/6/6-images.md">Phase 6 Path Tracing Gallery (95 captures) →</a> · <a href="docs/5.1/5.1-images.md">Phase 5.1 Gallery →</a></sub>
+  <br/>
+  <sub>Uncompressed PNGs: <a href="docs/6/images/gallery/sponza-01-main-atrium-pt-rrq.png">Main Atrium</a> · <a href="docs/6/images/gallery/sponza-03-lion-archway-pt-rrq.png">Lion Archway</a> · <a href="docs/6/images/gallery/sponza-04-upper-colonnade-pt-rrq.png">Upper Colonnade</a> · <a href="docs/6/images/gallery/two-room-04-pt-2b-rrq.png">Two-Room 04</a></sub>
 </p>
 
 [![Vulkan](https://img.shields.io/badge/Vulkan-1.3-ED1B24?style=for-the-badge&logo=vulkan&logoColor=white)](https://www.vulkan.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/cpp/20)
-[![Pipeline](https://img.shields.io/badge/Pipeline-Mesh%20Shaders%20%2B%20VisBuffer-orange?style=for-the-badge)](docs/file.md)
-[![Release](https://img.shields.io/badge/Release-v0.3.1-8A2BE2?style=for-the-badge&logo=github)](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/tag/v0.3.1)
+[![Pipeline](https://img.shields.io/badge/Pipeline-Mesh%20Shaders%20%2B%20VisBuffer%20%2B%20ReSTIR%20PT-orange?style=for-the-badge)](docs/rendering/restir_pt.md)
+[![Release](https://img.shields.io/badge/Release-v0.4.0-8A2BE2?style=for-the-badge&logo=github)](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/tag/v0.4.0)
 
-A Vulkan 1.3 experimental rendering engine written in C++20, implementing a modern GPU-driven pipeline with mesh shaders, visibility buffer shading, discrete meshlet LODs, and hierarchical-Z occlusion culling.
+MaksimEngine is an experimental Vulkan 1.3 rendering engine written in C++20. It implements a GPU-driven mesh-shader and visibility-buffer pipeline with conservative Hi-Z culling, hardware ray queries, **full-resolution Unified ReSTIR PT Enhanced** real-time path tracing, an independent **4096-spp N-bounce Monte Carlo ground-truth path tracer**, native Vulkan **NVIDIA NRD**, and **DLSS 4.5 Ray Reconstruction**.
 
-## Features
+---
 
-- **Visibility Buffer Shading**: Decouples geometry rasterization from material evaluation. The geometry pass writes a meshlet index and packed instance/triangle index into a 64-bit `R32G32_UINT` attachment. Compute shading reconstructs barycentrics and UV gradients, then resolves the model, surface and global material through ownership tables. Opaque instances share models while retaining independent transforms and LODs.
-- **Meshlet Pipeline**: Geometry is partitioned into meshlets (up to 64 vertices, 124 triangles) using `meshoptimizer` and rendered via Task and Mesh shaders (`VK_EXT_mesh_shader`).
-- **GPU Culling & Indirect Dispatch**:
-  - *Instance Pre-Cull (`shaders/cull.comp`)*: Evaluates bounding box frustum culling, calculates sub-pixel screen-space geometric surface error ($\le 1.0\text{ px}$ budget) to select the discrete LOD step, and writes indirect draw commands (`VkDrawMeshTasksIndirectCommandEXT`). Whole-object Hi-Z rejection is bypassed so it cannot discard meshlets before recovery.
-  - *Meshlet Culling (`shaders/shader.task`)*: Evaluates frustum, cone backface and conservative reverse-Z Hi-Z tests. Unchanged views use one geometry pass; moving/jittered views predict against previous depth and recover deferred meshlets against current depth before shading. Odd-size pyramids retain complete source coverage, and F2 freezes paired depth/camera metadata. See [rendering architecture](docs/file.md).
-- **Hardware Ray-Traced Shadows & Dynamic TLAS Pointer Swapping**: Exact directional shadows powered by physical GPU RT cores via `VK_KHR_acceleration_structure` and `VK_KHR_ray_query`. Integrates inline ray queries directly into the Visibility Buffer deferred resolve pass (`shaders/deferred.comp`), completely bypassing primary ray traversal and firing coherent shadow rays exclusively from visible surface pixels with normal-offset bias. Features dynamic per-frame TLAS pointer swapping that synchronizes the active BLAS geometry (`lodBlas[0..5]`) to the rasterized mesh LOD by default (with runtime toggle `Y` to switch between active visible LOD and ground-truth LOD 0), preventing self-shadowing acne and geometric mismatch.
-- **Interactive Controls & Hotkeys**:
-  - Hotkey `T` toggles hardware ray-traced shadows on and off; Hotkey `Y` toggles ray tracing against the active visible LOD (default) vs. ground-truth LOD 0; F5 diagnostics exposes interactive sun azimuth, elevation, intensity, and RT LOD mode controls.
-  - Hotkeys `7`, `8`, `9` toggle Frustum, Cone, and Hi-Z culling stages independently at runtime with live atomic counters displayed on the HUD.
-  - Hotkeys `0` (Auto) and `1`–`6` (Force LOD 0–5) provide instant runtime LOD inspection.
-  - Hotkey `F1` / `M` toggles debug meshlet cluster coloring; `F2` freezes the culling camera for free-flight inspection.
-  - Starting camera initializes at `(3.0, 1.0, 0.0)` aimed directly at the model's true 3D bounding box center.
-- **Six Discrete Meshlet LODs**: MLOD v2 simplifies each source primitive independently toward progressively lower triangle budgets, preserving surface/material boundaries and static demo ground. Locked boundaries can limit reduction. Each LOD records the maximum primitive error; runtime selection uses a one-pixel projected-error budget.
-- **Bindless Descriptors**: Uses Vulkan descriptor indexing for texture arrays, a global material SSBO and a scene TLAS descriptor. Shaders index material/textures without per-texture draw bindings; geometry still uses per-model descriptor sets.
-- **Offline Asset Compiler**: Standalone tool (`tools/model_compiler.cpp`) using `fastgltf` and `tinyobjloader` to process `.gltf` and `.obj` assets into binary `.glb` files with embedded meshlet streams, discrete LOD levels, and pre-compressed KTX2 textures (BC7 for albedo/normals, BC5 for roughness/metallic) packed directly into GLB `BufferView` chunks.
-- **Virtual File System (VFS)**: Packages SPIR-V shaders, models, and textures into a single archive (`engine.pak`) accessed via memory-mapping on Windows, with automatic disk fallback for loose files during development.
-- **PBR, Emissive & Two-Room Direct Lighting**: Cook-Torrance materials use albedo, normals, metallic and roughness. The startup Boulder scene retains directional lighting; the Esc scene selector adds both the original **Lighting Sandbox** (`3` and `64` one-sided emissive triangle lights) and **Lighting Sandbox (two rooms)** (roofed area-lit room connected by a doorway to a roofless courtyard with three rock-only Boulder instances and a togglable `0.53°` solar-disk directional sun). Conventional sampling and ReSTIR DI are selectable, with an independent 4096-spp direct-light reference and an output-resolution emitter presentation pass (`present_emitters.comp.spv`).
-- **Temporal HDR Foundation, DLAA/DLSS, Ray Reconstruction & Spatial Scaling**: Separate internal/output resolutions, linear HDR lighting, camera/object motion vectors and history validation support fixed model K DLAA and DLSS Quality/Balanced/Performance plus optional **DLSS 4.5 Ray Reconstruction** (`preset F`, `DLAA` through `Ultra Performance`) through Streamline `2.14.16` / NGX `310.9.16`, with demand-driven RR guides and 4-estimate decorrelated final shading. **Reconstruction scale** (`Off (100%)`, `85%`, `75%`, `67%`, `50%`) decouples temporal reconstruction from display resolution and upscales to swapchain via **AMD FidelityFX EASU + optional RCAS** sharpening or **Bilinear** (`Off (100%)` releases all spatial GPU resources and adds zero pass overhead), paired with a non-hardcoded live **Recommend...** advisor in Settings. Native is the first-launch rendering default and has no temporal color accumulation. Missing or unsupported NVIDIA reconstruction falls back to Native (RR modes stop with an explicit error on failure). See [rendering architecture and verification limits](docs/file.md).
-- **Real-Time Denoising (NVIDIA NRD)**: Statically integrates **NVIDIA Real-Time Denoisers (`NRD v4.18.0`)** natively on Vulkan (no NRI, zero extra runtime DLLs) for lightweight compute denoising across non-RR paths: **NRD RELAX** (primary ReSTIR/emissive denoiser with 4-estimate fresh RIS shading) and **NRD REBLUR**. Persistent `Denoiser` settings (`Off`, `NRD RELAX`, `NRD REBLUR`) remain mutually exclusive with DLSS Ray Reconstruction and free all NRD pools (`0 MiB`) when inactive.
-- **Reflex & Presentation Controls**: Independent NVIDIA Reflex Off / On / On + Boost, with effective status and driver timing in F5. Settings offers Mailbox (default), Immediate and VSync (FIFO) with live switching and no restart required. On Win32 NVIDIA Mailbox swapchains, `VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT` and pre-present fence synchronization address tearing and VBlank stalls. Reflex operation has been exercised; a latency improvement on the current scene has not been established.
-- **Hardware Texture Mipmapping & Analytical Derivatives**: Closed-form screen-space barycentric derivatives (`dUVdx`, `dUVdy`) drive hardware `textureGrad` sampling for smooth, zero-pop anisotropic mipmap transitions.
-- **Non-Intrusive Telemetry HUD & Profiler**: Passive F3 HUD, compact F4 performance overlay with a stable 5ms peak time-slot frame-time graph, reconstruction/denoiser mode, dimensions, live OS/GPU hardware telemetry (RAM, `VK_EXT_memory_budget` VRAM, NVML/NVAPI clocks/temps/power) and key GPU timings (including `denoiserMs`), plus an independent F5 inspector for temporal, NRD/RR, RT/lighting, culling, Reflex and detailed timing diagnostics. CPU frame time, GPU time and driver-reported latency are labeled separately.
-- **Scalar Block Layout**: Uses `GL_EXT_scalar_block_layout` so C++ structs and shader storage buffers share matching memory layout without manual alignment padding.
+## Key Features
 
-## Roadmap & Upcoming Features
+- **GPU-Driven Meshlet & Visibility Buffer Pipeline**: Task and Mesh shaders (`VK_EXT_mesh_shader`) render `meshoptimizer` clusters (up to 64 vertices / 124 triangles) across six discrete LOD levels into a 64-bit `R32G32_UINT` visibility buffer. Compute shading reconstructs perspective-correct barycentrics and analytical UV derivatives (`textureGrad` with 16× anisotropy).
+- **Two-Pass Conservative Hi-Z Occlusion Culling**: GPU object pre-culling and meshlet frustum/cone/reverse-Z Hi-Z tests predict visibility from prior depth and recover newly exposed meshlets in the same frame, with paired `F2` culling-camera freeze for inspection.
+- **Full-Resolution Unified ReSTIR PT Enhanced**: Runs strictly at 100% internal resolution (no half-res GI/PT, no radiance-cache shortcuts) using a 7-stage wavefront pipeline, 64-byte unified DI+GI reservoirs, Smith GGX + Bounded VNDF sampling, Ray-Cone texture LOD, Footprint-Based Hybrid Shift Mapping, Reciprocal CGNS + Disocclusion Stochastic Pairwise MIS spatial reuse, Duplication Maps + Stagnancy Decorrelation, and non-neural 4-lobe vMF **ReSTIR-PG** path guiding. Supports `1B` (RT GI), `2B` (RT PT default), and `4B` (Accuracy) presets, plus `Direct Only (ReSTIR DI)` with `0 MiB` pool overlap.
+- **Independent 4096-spp N-Bounce Path-Traced Reference**: Built-in progressive RGBA32f Monte Carlo path tracer (`1..16` bounces, Global + Local Alias Table NEE, `0.53°` solar disk, Power-Heuristic MIS, Russian Roulette) accessible directly in `F5` for ground-truth comparisons.
+- **DLSS 4.5 Ray Reconstruction, DLSS Super Resolution & NVIDIA NRD**: Supports model K DLAA / DLSS Super Resolution, **DLSS 4.5 Ray Reconstruction (`preset F`)** via Streamline `2.14.16` with temporally uncorrelated 32-candidate inputs, statically linked native Vulkan **NVIDIA NRD (`v4.18.0`: `RELAX`, `REBLUR`)**, optional EASU/RCAS spatial reconstruction scaling, NVIDIA Reflex, and a live **Recommend... Settings Advisor**.
+- **Rich Benchmark Scenes**: Includes **Boulder** (startup default), **Lighting Sandbox** (3 / 64 emitters), **Lighting Sandbox (two rooms)** (`0.53°` directional sun), **Cornell Box**, and **Intel New Sponza (2022)** (32.4M triangles, toggleable Curtains / Ivy / Trees / Emissive Candles + 10,000 candle point lights, and output-resolution adaptive 4×→16× SSAA primary and mirror-reflected candle flame compositing).
+- **Offline Asset Pipeline & Memory-Mapped VFS**: Compiles `.gltf`/`.obj` models into self-contained `.glb` files with embedded meshlet LODs and KTX2 BC7/BC5 textures, packed alongside compiled SPIR-V shaders into a single memory-mapped `engine.pak` archive.
+- **Telemetry & Diagnostics**: Passive `F3` HUD (FPS, 1% lows, VRAM vs. OS budget), compact `F4` performance overlay (per-pass PT breakdown, frame-time graph, NVML/NVAPI hardware sensors), and a collapsible `F5` research inspector with 11 path-tracing debug views and Direct/Indirect isolation.
 
-**Phase 5 is complete (`v0.3.0`, November 14, 2026).** Phase 4.1's temporal, DLAA/DLSS and Reflex foundation is retained, and Phase 5 ships opaque instances, emissive triangle lighting, initial RIS candidates, temporal/spatial ReSTIR DI reuse, fresh final visibility, emission payload caching and 48-byte packed cached surfaces. See [implementation and verification limits](docs/file.md#verification-and-limits).
+---
 
-Phase 5 covers:
+## Performance Snapshot (`3440×1440`, RTX 3090)
 
-1. **Scene materials and emissive area lighting**: Correct per-surface material lookup, emissive materials, emission payload caching in light records, efficient light sampling and reusable lighting functions for ReSTIR DI.
-2. **Controlled lighting sandbox and reference**: Few/many-light presets (`3` and `64` emitters), opaque objects, dynamic motion cases and an unjittered Native 4096-spp direct-light reference.
-3. **ReSTIR DI**: Basic real-time correction (`4` initial candidates, `1` spatial proposal, scalar stable-history and fused initial/temporal/spatial/shading kernels) and a ray-traced reference policy. Final spatial reservoirs feed next-frame history by default; a temporal-only history comparison and Conventional MC remain selectable in F5.
-4. **Validation & sustained benchmarks**:
-   - All 11 CPU/offline `ctest` suites, all 15 `spirv-val` Vulkan 1.3 validations, forced Vulkan synchronization validation (`ReSTIR4` Basic Full DI), full-res `3440x1440` Jitter regression, and full-res `3440x1440` dynamic/disocclusion Motion Quality audits (`ReSTIR4` vs. `ReSTIR8`, including `7,016` revealed receiver pixels) pass.
-   - **Sustained `3440x1440` Mailbox benchmarks (RTX 3090, Nov 12, 30 runs / 226,201 frames)**: `Sandbox64Interior` averaged **174.3–174.5 FPS DLAA** (`4.82–4.84 ms` GPU), **250.9–251.1 FPS DLSS Quality** (`3.07 ms` GPU), and **267.4–268.3 FPS Native** (`2.85 ms` GPU), while `Boulder` exceeded **320 FPS DLAA** (`322.9–341.8 FPS`).
-   - **Equal-cost multi-view audits (48B packed build, `3440x1440`)**: `MC7` (`2.61 ms` lighting) and `MC8` (`2.87 ms`) bracket `ReSTIR4` (`2.68 ms`). Across 16 independent trajectories × 256 frames vs. `MC8`, `ReSTIR4` delivers **37.2% lower raw RGB MSE** and **77.9% lower raw luminance MSE** in `Sandbox64Interior`, and **42.3% lower raw luminance MSE** in `Sandbox64Exterior` (while `MC8` leads in the 3-emitter interior where sample count exceeds triangle count).
+Measured in Release (`-O3 -DNDEBUG`, Mailbox, Force LOD 0, full internal PT resolution, spatial upscaling off) with **2-Bounce Unified ReSTIR PT Enhanced + ReSTIR-PG**:
 
-**Phase 5.1 is complete (`v0.3.1`, November 25, 2026)** on top of the Phase 5 (`v0.3.0`) direct-lighting baseline:
-- **Delivered**: Optional **DLSS 4.5 Ray Reconstruction** (`preset F`, `DLAA`..`Ultra Performance`) evaluation and denoiser policy; native Vulkan **NVIDIA NRD (`v4.18.0`: `RELAX`, `REBLUR`)** compute denoisers (`34.34 dB` static PSNR in `9.97 ms` GPU Native / `6.10 ms` GPU with DLSS Quality on `Sandbox64`); **Lighting Sandbox (two rooms)** with three courtyard Boulder instances, a togglable `0.53°` directional sun, and four Phase 6 baseline captures; output-resolution emitter resolve (`present_emitters.comp.spv`); independent **DLSS reconstruction scale (`Off (100%)`..`50%`) + EASU/RCAS spatial upscaling + live Advisor**; the Win32 NVIDIA Mailbox presentation pacing fix (`VK_EXT_present_timing` audited `0` stalls; a 200 FPS cap reported under some configurations remains deferred); and the `v0.3.1` portable release.
-- **Cornell Box** is available in the Esc scene selector with Cornell's measured two-block geometry, camera, and rectangular ceiling emitter.
-- **Intel New Sponza (2022)** adds six authored camera presets, independently toggleable Colorful Curtains, Ivy, Trees, and Emissive Candles, plus a separate candle point-light switch. [Scene assets and benchmarks](docs/5.1/new-sponza.md) · [Phase 5.1 photo collection](docs/5.1/5.1-images.md)
-- **Next**: **Phase 6** will introduce ReSTIR GI (followed by **Phase 6.1** for dynamic LOD/RT/meshlet temporal stability). Lighting remains direct only, and custom SVGF stays deferred in favor of NRD.
+| Scene | Mode (Render → Output) | App / GPU FPS | PT Time | Notes |
+| :--- | :--- | ---: | ---: | :--- |
+| **Cornell Box** | DLSS 4.5 RR Balanced (`1995×835 → 3440×1440`) | `90.6 / 102.9` | `1.82 ms` | `111.9 / 129.0` on RR Perf |
+| **Lighting Sandbox (64 lights)** | DLSS 4.5 RR Balanced (`1995×835 → 3440×1440`) | `76.4 / 84.0` | `3.82 ms` | `99.9 / 114.8` on RR Perf |
+| **Two-Room Sandbox (01–04)** | DLSS 4.5 RR Balanced (`1995×835 → 3440×1440`) | `74.6–87.7 / 82.7–97.2` | `2.10–3.90 ms` | `94.5–98.0 / 109.3–113.9` on RR Perf |
+| **Intel New Sponza** *(32.4M tris + 10k candles)* | DLSS 4.5 RR Balanced (`1995×835 → 3440×1440`) | `37.6–41.9 / 39.4–44.5` | `8.61–12.24 ms` | Includes `~4–5 ms` `3440×1440` SSAA candle composite |
+| **Intel New Sponza** *(32.4M tris + 10k candles)* | DLSS 4.5 RR Performance (`1720×720 → 3440×1440`) | `45.1–50.8 / 48.6–53.9` | `6.66–9.26 ms` | `55.4–67.0` App / `60.0–73.9` GPU without candle composite |
+| **Intel New Sponza (`1B` GI)** | DLSS 4.5 RR Performance (`1720×720 → 3440×1440`) | `48.5–52.1 / 52.1–55.8` | `5.40–8.02 ms` | 1-bounce real-time GI preset |
 
-Check out the [full roadmap](docs/roadmap.md) for detailed progress and upcoming milestones.
+Controlled unbiasedness audits match the independent 4096-spp MC-PT reference within **`0.044%–0.134%`** mean luminance error across 1, 2, and 4 bounces, achieving **`+7.88` to `+20.54 dB` PSNR** (**`6.1×`–`113.3×` lower MSE**) over equal-GPU-cost Monte Carlo path tracing, **`0.000%`** denoised fireflies, and **`0.01%–0.04%`** frame-to-frame temporal boiling on `3440×1440` Sponza. See the [Phase 6 Benchmarks & Verification Report](docs/6/task8-optimization-and-verification-report.md).
 
-## Code Architecture
+---
 
-For a complete breakdown of every directory, component, and the GPU pipeline flow, see the [File Architecture Documentation](docs/file.md).
+## Release Downloads (`v0.4.0`)
 
-> **Visualizing the Engine:** We also have an interactive Mermaid.js diagram showing exactly how data moves from CPU to GPU. Check out the **[Pipeline Flowchart](docs/flow.md)**.
->
-> *Note: When viewing the chart on GitHub, be sure to click the **Fullscreen button** (the expanding arrows icon in the top right of the diagram box) so you can easily read the nodes and use the view controls.*
+The latest release is [**MaksimEngine v0.4.0**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/tag/v0.4.0) (December 8, 2026) for 64-bit Windows 10 and 11, packaged as two self-contained portable ZIPs:
 
-## Release Downloads
+| Archive | Size | Included Scenes | SHA-256 |
+| :--- | ---: | :--- | :--- |
+| [**MaksimEngine-v0.4.0-Portable.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.4.0/MaksimEngine-v0.4.0-Portable.zip) | `79.49 MiB` | Boulder, Lighting Sandbox (3 & 64 emitters), Two-Room Sandbox, Cornell Box | `63C585F01380A5F62E1F80C7BBD939FCA941E4E7A07B4E53EE99916AC55111CC` |
+| [**MaksimEngine-v0.4.0-Portable-Sponza.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.4.0/MaksimEngine-v0.4.0-Portable-Sponza.zip) | `835.04 MiB` | Everything above + **Intel New Sponza (2022)** (base, Curtains, Ivy, Trees, Emissive Candles + 10k candle lights, 2K capped textures, CC BY 4.0 credits) | `072DF5FC29A5E77C05F4CB93BACEAACDDDB1771FB426C2D9DCBDD69A48201A6B` |
 
-The latest packaged release is [**MaksimEngine v0.3.1**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/tag/v0.3.1), dated November 25, 2026, for Windows 10/11 64-bit, with two portable downloads (extract your chosen ZIP into a writable folder keeping all files and folders together, and launch `VK_game_engine.exe`):
-- [**MaksimEngine-v0.3.1-Portable.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.3.1/MaksimEngine-v0.3.1-Portable.zip) (`75.67 MiB`): Lightweight build (`VK_game_engine.exe` + `engine.pak` + NVIDIA/MSVC runtimes) with **Boulder**, **Lighting Sandbox** (`3` and `64` emissive lights), **Lighting Sandbox (two rooms)**, and **Cornell Box**.
-- [**MaksimEngine-v0.3.1-Portable-Sponza.zip**](https://github.com/maksim-sterkis/MaksimEngine-Showcase/releases/download/v0.3.1/MaksimEngine-v0.3.1-Portable-Sponza.zip) (`831.23 MiB`): Full build with everything above **plus Intel New Sponza (2022)** (`assets/models/sponza/`: base + Colorful Curtains, Ivy, Trees, Emissive Candles, 10k candle point lights, and CC BY 4.0 `credits_license.txt` notices). Sponza textures are capped at 2048 pixels.
+**Quick start:** Extract your chosen ZIP into a writable folder (keeping `VK_game_engine.exe`, `engine.pak`, DLLs, `nvidia-notices/`, and any `assets/` folder together) and launch `VK_game_engine.exe`. Press **Esc** to switch scenes or open **Settings → Lighting & Upscaling**.
 
-Both v0.3.1 portable builds (`VKE_BUILD_TESTS=OFF`, `NDEBUG`, stripped `12.07 MiB` Release binary + `34.53 MiB` `engine.pak`) include:
-- Startup **Boulder** scene with meshlet LODs, conservative Hi-Z culling, and hardware ray-traced directional shadows.
-- **Esc scene selector**: **Lighting Sandbox** (`3` and `64` emissive lights, `ReSTIR DI` and `Conventional MC`, dynamic motion toggles, `4096-spp` reference), **Lighting Sandbox (two rooms)** (with three courtyard Boulder instances and togglable `0.53°` directional sun), **Cornell Box**, and **Intel New Sponza (2022)** (in `Portable-Sponza`, or when imported locally under `assets/models/sponza/`).
-- NVIDIA **model K DLAA / DLSS Super Resolution**, optional **DLSS 4.5 Ray Reconstruction** (`preset F`, `sl.dlss_d.dll` + `nvngx_dlssd.dll`), **NVIDIA Reflex** Off / On / On + Boost, statically linked **NVIDIA NRD (`v4.18.0`: `RELAX`, `REBLUR`)**, independent **Reconstruction scale + EASU/RCAS Spatial Upscaling + live Advisor**, output-resolution emitter resolve, Win32 Mailbox pacing fix, tabbed **Settings** / collapsed **F5** diagnostics, `nvidia-notices/` (including `nrd-license.txt`), and Microsoft VC++ runtime DLLs. Native is the first-launch default; DLAA/DLSS/RR require a supported NVIDIA RTX GPU and compatible driver.
+**Requirements:** A Vulkan 1.3 GPU with mesh shaders, acceleration structures, and ray queries (8 GB+ VRAM recommended for full Sponza with all add-ons). Native rendering is selected on first launch; DLAA, DLSS, Ray Reconstruction, and Reflex require a supported NVIDIA RTX GPU and driver. Both archives ship a stripped `17.92 MiB` Release binary (zero external MinGW dependencies), a `40.24 MiB` `engine.pak` (`92` files: `81` SPIR-V shaders, `10` GLBs, `1` KTX2), NVIDIA Streamline/DLSS/RR/Reflex DLLs, notices, and Microsoft VC++ runtimes.
 
-The refreshed ZIPs use Windows Explorer-compatible archive paths. The refresh also reduces peak VRAM use during scene loading and render setting changes, reports the OS VRAM budget in F3, and adds a Native fallback for Ray Reconstruction failures and a `crash.log` for fatal errors. [Release refresh validation](docs/5.1/integration-validation.md#v031-portable-release-refresh)
+**Controls:** `WASD` + `Space`/`Left Shift` to move · Mouse wheel for speed · `P` mouse capture · `Esc` Pause/Scenes/Settings · `T` RT shadows · `Y` RT LOD mode · `0` Auto LOD / `1`–`6` Force LOD 0–5 (defaults to Force LOD 0 until Phase 6.1) · `7`/`8`/`9` Frustum/Cone/Hi-Z culling · `F1`/`M` meshlet colors · `F2` freeze culling camera · `F3` HUD · `F4` performance · `F5` diagnostics.
 
-Local RTX 3090 verification for v0.3.1 covers Release (`VKE_BUILD_TESTS=OFF`) compilation with zero external MinGW DLL dependencies, `engine.pak` archive creation (`35` files: `24` SPIR-V shaders, `10` GLBs, `1` KTX2), and `12/12` `ctest` + `24` engine / `159` NRD `spirv-val` + forced-validation GPU checks on the same codebase. The RTX 3090 is the automated benchmark baseline. The refreshed release also passed a manual RTX 5060 check at 4K. Broader coverage is tracked in [future work](docs/planning/future-work.md).
+---
+
+## Documentation
+
+| Document | Summary |
+| :--- | :--- |
+| [File Architecture](docs/file.md) | Module layout across `demo/`, `src/`, `shaders/`, offline tools, and verification limits |
+| [Pipeline Flowchart](docs/flow.md) | Interactive Mermaid diagram of the full CPU-to-GPU frame pipeline *(click **Fullscreen** on GitHub)* |
+| [ReSTIR PT Enhanced](docs/rendering/restir_pt.md) | Phase 6 unified path-tracing architecture, 64B reservoir layout, wavefront stages, and ReSTIR-PG |
+| [Phase 6 Benchmarks & Verification](docs/6/task8-optimization-and-verification-report.md) | `3440×1440` benchmarks, Nsight hardware counter progression, unbiasedness, and stability audits |
+| [Phase 6 Photo Collection](docs/6/6-images.md) | 95 visual captures across Sponza, Two-Room, Sandbox, Cornell Box, denoiser shootouts, and 4096-spp references |
+| [Roadmap](docs/roadmap.md) | Milestone history (Phases 0–6 / `v0.4.0`) and upcoming Phase 6.1 & Phase 7 plans |
+| [Future Work](docs/planning/future-work.md) | Dynamic LOD temporal stability, infinite Reverse-Z & large-world precision, NRC/SHaRC, and multi-GPU coverage |
+| [Rendering Deep Dives](docs/rendering/dlss_integration.md) | [DLSS & Ray Reconstruction](docs/rendering/dlss_integration.md) · [NRD Denoisers](docs/rendering/nrd_integration.md) · [RR Performance](docs/rendering/rr_performance.md) · [ReSTIR DI](docs/rendering/restir_di.md) · [Temporal Foundation](docs/rendering/temporal_foundation.md) · [Hi-Z Culling](docs/rendering/hiz_repair.md) |
+| [Scene & Phase 5.1 Reports](docs/5.1/5.1-images.md) | [Phase 5.1 Gallery](docs/5.1/5.1-images.md) · [Intel New Sponza](docs/5.1/new-sponza.md) · [Cornell Box](docs/5.1/cornell-box.md) · [Spatial Upscaling](docs/5.1/spatial-upscaling.md) · [Integration Validation](docs/5.1/integration-validation.md) |
+
+---
 
 ## Credits & Dependencies
-- [Vulkan](https://www.vulkan.org/)
-- [fastgltf](https://github.com/spnda/fastgltf)
-- [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader)
-- [meshoptimizer](https://github.com/zeux/meshoptimizer)
-- [stb_image](https://github.com/nothings/stb)
-- [GLFW](https://www.glfw.org/)
-- [GLM](https://github.com/g-truc/glm)
-- [Dear ImGui](https://github.com/ocornut/imgui)
-- [NVIDIA Streamline](https://github.com/NVIDIA-RTX/Streamline) (DLAA/DLSS, DLSS 4.5 Ray Reconstruction, Reflex and PC Latency Stats)
+
+- [Vulkan](https://www.vulkan.org/) · [GLFW](https://www.glfw.org/) · [GLM](https://github.com/g-truc/glm) · [Dear ImGui](https://github.com/ocornut/imgui)
+- [fastgltf](https://github.com/spnda/fastgltf) · [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) · [meshoptimizer](https://github.com/zeux/meshoptimizer) · [stb_image](https://github.com/nothings/stb)
+- [NVIDIA Streamline](https://github.com/NVIDIA-RTX/Streamline) (DLAA/DLSS, DLSS 4.5 Ray Reconstruction, Reflex, PC Latency Stats)
 - [NVIDIA Real-Time Denoisers (NRD)](https://github.com/NVIDIAGameWorks/RayTracingDenoiser) (`RELAX`, `REBLUR`)
+- [Intel New Sponza (2022)](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html) (CC BY 4.0) · [Cornell Box Reference Data](https://bowers.cornell.edu/computer-graphics/data)

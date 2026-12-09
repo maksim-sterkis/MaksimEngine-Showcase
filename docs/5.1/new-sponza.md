@@ -20,26 +20,11 @@ The Intel tree foliage and the base dirt decals use glTF `BLEND`. The visibility
 
 All 2,720,000 authored flame triangles render using a procedural `64×128` incandescent core-to-amber gradient (`candle_flame_emissive-srgb.ktx2` at strength `18.0`). When **Candle point lights** is active (default `on`), the 10,000 authored punctual candle lights (warm orange-amber `[0.05, 0.018, 0.004]`, `2 cm` radius softening `+ 0.0004` m², flame shells excluded from BLAS so enclosed point lights are never self-shadowed) illuminate the atrium via a `16×8×8` 3D spatial light grid (`75%` local `3×3×3`-cell / `25%` global defensive mixture importance sampling) instead of duplicated area-light emitters. The baseline uses a 0.53° sun at azimuth 45°, elevation 70°, and intensity 4 (`1` temporally jittered shadow ray/px for NRD RELAX/REBLUR and DLSS RR, `2` for ReSTIR Native/DLSS SR, and combined solar+candle NRD demodulation). The base glTF's punctual lights have zero intensity.
 
-The refreshed `v0.3.1` Sponza release caps textures at 2048 pixels. Dropping the top mip from 87 existing 4096×4096 BC7/BC5 textures reduced their combined size from `1,856.05 MiB` to `464.05 MiB`. The importer passes `--max-texture-size 2048` for new builds. Existing native-block KTX2 packages can be capped with `texture_compiler --cap-ktx2-dir <directory> 2048`. The benchmark tables below record the original Phase 5.1 runs. [Release refresh measurements](integration-validation.md#v031-portable-release-refresh)
+The `v0.3.1+` Sponza packages cap textures at 2048 pixels (reducing 87 `4096×4096` BC7/BC5 textures from `1,856.05 MiB` to `464.05 MiB` on disk/VRAM). The benchmark tables below record Phase 5.1 direct-lighting (`ReSTIR DI`) runs; **`v0.4.0` Phase 6 multi-bounce path-tracing upgrades** (`115` LOD-5 wax + `115` LOD-2 `mask = 0x02` flame proxy BLASes [`14.99 MiB`], `32×12×16` distance-aware light grid, adaptive `4×→16×` SSAA primary and mirror-reflected `candle_flame_composite.comp`, and `3440×1440` ReSTIR PT Enhanced benchmarks & 95-capture gallery) are documented in [ReSTIR PT Enhanced](../rendering/restir_pt.md), [Phase 6 Benchmarks](../6/task8-optimization-and-verification-report.md), and [Phase 6 Photo Collection](../6/6-images.md).
 
-## Reimport
+## Benchmark Setup
 
-Extract the Intel glTF package folders and their credits files under one source directory. Keep each folder's glTF, binary buffers, and textures together. From the private workspace root, run the importer with Node.js and a Release model compiler.
-
-```powershell
-cmake --build build/release-notests --target model_compiler -j8
-node tools/import_sponza.mjs build/sponza-source build/release-notests/model_compiler.exe
-```
-
-An optional trailing package list limits the import to `base`, `curtains`, `ivy`, `trees`, or `candles`. The generated assets and original credits live under the Git-ignored `assets/models/sponza/` directory. The engine discovers imported packages at startup and loads each the first time it is enabled. Loaded assets stay resident for the session. Fresh processes provide isolated VRAM results for each configuration.
-
-## Benchmark procedure
-
-Use an optimized Release build with `VKE_BUILD_TESTS=ON` for the benchmark entry point. All testing uses **Force LOD 0** (which is also the engine startup default until Phase 6.1 fixes dynamic LOD temporal/RT/meshlet stability; see [Future work](../planning/future-work.md#force-lod-0-default--dynamic-lod-temporal-stability-deferred-to-phase-61)). The local sweep used the RTX 3090 with driver 621.14, a fixed 1280×720 output, Mailbox, four RIS candidates, Basic ReSTIR DI, LOD 0, matched raster and RT meshes, and diagnostic guides enabled for captures. Every run used `PhysCamera001`, then moved the camera 2 m sideways and turned it 36° over 48 submitted frames. Exclude the first 16 frames from static measurements. The GPU timings cover the submitted work and the presentation compute pass. Wall times also include the host and swapchain work in the hidden probe.
-
-Set `VKE_FIXED_PRESENT_PROBE=1`, `VKE_PROBE_HIDDEN=1`, `VKE_TEST_VSYNC=0`, and `VKE_SPONZA_BENCH` to the required mask. The masks are 0 for base, 1 for curtains, 2 for ivy, 4 for trees, 8 for candles, and 15 for all add-ons. Set `VKE_RECON_MODE` to 0 for Native, 1 for DLAA, 2 for DLSS Quality, 6 for RR DLAA, or 7 for RR Quality. Set `VKE_DENOISER_MODE` to 0 for Off, 1 for RELAX, or 2 for REBLUR. The probe writes per-frame CSVs under `build/sponza-bench/`.
-
-`VKE_SPONZA_CAPTURES=1` saves static and pan checkpoints. `VKE_SPONZA_ALPHA_AUDIT=1` compares primary raster and ray foliage hits and requires the Trees add-on. `VKE_SPONZA_TRANSITIONS=1` tests resizing the window, changing LOD, disabling add-ons, switching camera preset, and returning to Boulder. `VKE_SPONZA_POINTS=1` includes the candle point lights.
+All benchmarks ran on an RTX 3090 (driver `621.14`, Release `-O3 -DNDEBUG`, Mailbox, **Force LOD 0** — see [Future Work](../planning/future-work.md#force-lod-0-default--dynamic-lod-temporal-stability-phase-61)) using `PhysCamera001` across steady static frames followed by a 2 m sideways / 36° camera pan. Cold Release asset loading takes `~1.01 s` for Base and `~1.68 s` across all five packages combined (`curtains` `~0.18 s`, `ivy` `~0.27 s`, `trees` `~0.22 s`, 10,000-instance `candles` `~0.04 s`).
 
 ## Add-on sweep
 
@@ -72,7 +57,7 @@ Each row below uses all add-ons plus all 10,000 candle point lights (`10,149` in
 
 ### 3440×1440 ultrawide output (`VKE_PROBE_BORDERLESS=1`, post-Wave 4)
 
-The initial `1280×720` and early `3440×1440` baselines were superseded by O(1) Vose Global + `3×3×3` Local Alias Tables, `DEVICE_LOCAL` instance/indirect buffers, static Hi-Z instance culling + TLAS caching, compacted `FORCE_OPAQUE` BLASes, single-dispatch `restir_spatial_one.comp`, and temporally decorrelated dense-light RIS shading (`1` ray/px) for `>256` lights. Full steady-state `3440×1440` Mailbox & Immediate timings and per-pass breakdowns are recorded in [Integration validation](integration-validation.md#1-intel-new-sponza-3440x1440-all-add-ons--10k-point-lights-lod-0):
+The initial `1280×720` and early `3440×1440` baselines were superseded by O(1) Vose Global + `3×3×3` Local Alias Tables, `DEVICE_LOCAL` instance/indirect buffers, static Hi-Z instance culling + TLAS caching, compacted `FORCE_OPAQUE` BLASes, single-dispatch `restir_spatial_one.comp`, and temporally decorrelated dense-light RIS shading (`1` ray/px) for `>256` lights. Full steady-state `3440×1440` Mailbox & Immediate timings and per-pass breakdowns are recorded in [Integration Validation](integration-validation.md):
 
 | Mode | Internal | VRAM (MiB) | `gpu − recon` (ms) | NRD (ms) | Reconstruction (ms) | GPU frame (ms / FPS) | Wall frame (ms / FPS) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -88,4 +73,4 @@ Geometry averages `1.263–1.790 ms`, `cull + TLAS` takes `0.014–0.017 ms`, an
 
 ## Verification
 
-`two_room_smoke`, `cornell_box_audit`, `sandbox_gpu_smoke`, `restir_full_smoke`, `temporal_smoke`, `hiz_verify`, `nrd_smoke`, `nrd_audit`, `reflex_smoke`, and `sponza` (`VKE_SPONZA_BENCH=15` with `POINTS`, `ALPHA_AUDIT` `97.6%` agreement, and `TRANSITIONS`) all passed with forced Vulkan + synchronization validation (`VKE_FORCE_VALIDATION=1 VK_LAYER_VALIDATE_SYNC=1`) and zero engine-owned errors. Full results, `VKE_MEMORY_SOAK=1` (`0.00 MiB` VRAM delta over 3 cycles), and `VKE_REFLEX_BENCH=1` are documented in [Integration validation](integration-validation.md).
+All Sponza validation checks (all add-ons + 10,000 candle point lights, `97.6%` alpha-foliage raster/ray agreement, scene/preset/resize/LOD transitions, and 3-cycle `0.00 MiB` VRAM soak) passed forced Vulkan Synchronization Validation with `0` engine-owned errors. See [Integration Validation](integration-validation.md).

@@ -68,7 +68,7 @@ All engine shaders compile offline with `glslc -O --target-env=vulkan1.3` and pa
 
 - **`CMakeLists.txt`**, **`cmake/Streamline.cmake`**, **`cmake/NRD.cmake`**: Configures the engine, `81` Release SPIR-V shaders, `159` embedded DXC NRD SPIR-V shaders, pinned Streamline `2.14.16` / NRD `v4.18.0`, offline tools, and `15` opt-in `ctest` suites (`VKE_BUILD_TESTS`).
 - **`tools/`**: `model_compiler.cpp` (MLOD v2 GLB + embedded KTX2), `sandbox_assets.cpp`, `import_sponza.mjs`, `texture_compiler.cpp`, and `pak_compiler.cpp` (`engine.pak` builder).
-- **`package_release.ps1`**: Builds `VKE_BUILD_TESTS=OFF` Release binaries, strips `VK_game_engine.exe`, packs `engine.pak`, stages NVIDIA/MSVC runtimes and notices, optionally bundles Intel New Sponza, and creates Windows Explorer-verified `v0.4.0` ZIP archives (`79.49 MiB` Portable / `835.04 MiB` Portable-Sponza).
+- **`package_release.ps1`**: Builds `VKE_BUILD_TESTS=OFF` Release binaries, strips `MaksimEngine.exe`, packs `engine.pak`, stages NVIDIA/MSVC runtimes and notices, optionally bundles Intel New Sponza, and creates Windows Explorer-verified `v0.4.0` ZIP archives (`79.49 MiB` Portable / `835.04 MiB` Portable-Sponza).
 
 ---
 

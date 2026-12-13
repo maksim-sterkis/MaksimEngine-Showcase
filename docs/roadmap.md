@@ -12,6 +12,7 @@ This roadmap tracks MaksimEngine's architectural milestones from offline asset c
 | **Phase 5.1 (`v0.3.1`)** | Completed *(2026-11-25)* | DLSS 4.5 Ray Reconstruction (`preset F`), statically linked native Vulkan NVIDIA NRD (`RELAX`/`REBLUR`), Two-Room Sandbox (`0.53°` sun), Cornell Box, Intel New Sponza (2022), Win32 Mailbox pacing fix, EASU/RCAS spatial scaling + live Advisor |
 | **Phase 6 (`v0.4.0`)** | **Completed *(2026-12-08)*** | Independent 4096-spp N-bounce MC-PT reference, **100% full-resolution Wavefront Unified ReSTIR PT Enhanced**, non-neural 4-lobe vMF **ReSTIR-PG**, uncorrelated 32-cand RR inputs, output-res 4×→16× SSAA primary + mirror-reflected candle composite, persistent PT settings & 11-view F5 diagnostics |
 | **Phase 6.1** | Planned | Dynamic LOD temporal stability (Cluster LOD DAG / RTX Mega Geometry / LOD-aware ReSTIR) & infinite Reverse-Z / large-world camera & culling precision |
+| **Phase 6.2** | Planned | Virtual textures |
 | **Phase 7** | Planned | Optional NRC (`VK_NV_cooperative_vector`) & SHaRC radiance caches, FP64/camera-relative floating origin (`10 km`–`100 km+`), ReSTCV, refractive glass & volumetrics |
 
 ---
@@ -95,6 +96,12 @@ Win32 NVIDIA Mailbox swapchains unconditionally enable `VK_FULL_SCREEN_EXCLUSIVE
 1. **Cluster LOD DAG & RTX Mega Geometry:** Prototype a crack-free cluster DAG feeding both raster meshlets and optional `VK_NV_cluster_acceleration_structure` (CLAS/cluster BLAS) with automatic fallback to standard `VK_KHR_acceleration_structure`.
 2. **LOD-Aware ReSTIR Surface Mapping:** Evaluate *Real-Time Level-of-Detail Rendering with ReSTIR* (SIGGRAPH 2026) to preserve temporal history across dynamic LOD transitions so automatic screen-space LOD can replace the Force LOD 0 default.
 3. **Infinite Reverse-Z & Culling/Ray Precision:** Upgrade from finite `0.01–1000` Reverse-Z to infinite Reverse-Z with 5-plane frustum culling, relative Hi-Z depth bias, view-space ray/sky unprojection, unified dynamic ray `tMax`, and optional sub-cm (`1 mm`) near-plane hardening.
+
+---
+
+## Phase 6.2 — Virtual Textures
+
+Add virtual textures. Research the approach when we reach this phase.
 
 ---
 

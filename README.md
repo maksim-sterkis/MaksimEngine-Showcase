@@ -81,7 +81,9 @@ The latest release is [**MaksimEngine v0.4.0**](https://github.com/maksim-sterki
 | [ReSTIR PT Enhanced](docs/rendering/restir_pt.md) | Phase 6 unified path-tracing architecture, 64B reservoir layout, wavefront stages, and ReSTIR-PG |
 | [Phase 6 Benchmarks & Verification](docs/6/task8-optimization-and-verification-report.md) | `3440×1440` benchmarks, Nsight hardware counter progression, unbiasedness, and stability audits |
 | [Phase 6 Photo Collection](docs/6/6-images.md) | 95 visual captures across Sponza, Two-Room, Sandbox, Cornell Box, denoiser shootouts, and 4096-spp references |
-| [Roadmap](docs/roadmap.md) | Milestone history (Phases 0–6 / `v0.4.0`) and upcoming Phase 6.1 & Phase 7 plans |
+| [Phase 6.1 Research](docs/phase-6.1/README.md) | Dynamic cluster LOD, temporal stability in ReSTIR, and large-world precision with infinite Reverse-Z |
+| [Phase 6.2 Research](docs/phase-6.2/README.md) | Virtual textures, out-of-core streaming, and Intel’s trillion-triangle Jungle Ruins scene |
+| [Roadmap](docs/roadmap.md) | Milestone history (Phases 0–6 / `v0.4.0`) and plans for Phases 6.1, 6.2, and 7 |
 | [Future Work](docs/planning/future-work.md) | Dynamic LOD temporal stability, infinite Reverse-Z & large-world precision, NRC/SHaRC, and multi-GPU coverage |
 | [Rendering Deep Dives](docs/rendering/dlss_integration.md) | [DLSS & Ray Reconstruction](docs/rendering/dlss_integration.md) · [NRD Denoisers](docs/rendering/nrd_integration.md) · [RR Performance](docs/rendering/rr_performance.md) · [ReSTIR DI](docs/rendering/restir_di.md) · [Temporal Foundation](docs/rendering/temporal_foundation.md) · [Hi-Z Culling](docs/rendering/hiz_repair.md) |
 | [Scene & Phase 5.1 Reports](docs/5.1/5.1-images.md) | [Phase 5.1 Gallery](docs/5.1/5.1-images.md) · [Intel New Sponza](docs/5.1/new-sponza.md) · [Cornell Box](docs/5.1/cornell-box.md) · [Spatial Upscaling](docs/5.1/spatial-upscaling.md) · [Integration Validation](docs/5.1/integration-validation.md) |

@@ -6,31 +6,23 @@ Phase 6 (**Unified ReSTIR PT Enhanced**) shipped in `v0.4.0`. The items below tr
 
 ## Force LOD 0 Default & Dynamic LOD Temporal Stability (Phase 6.1)
 
-**Status:** Active default (`Force LOD 0`); full resolution is planned in **[Phase 6.1](../phase-6.1/README.md)**.
+**Status** · [Task 2](../phase-6.1/task-2.md) is implemented for discrete LODs. The default switch remains gated on Task 8.
 
-- **Current behavior:** The engine starts with `Force LOD 0` active rather than automatic screen-space LOD (`0` key for Auto LOD and `1`–`6` for manual LOD inspection remain available at runtime).
-- **Root cause (7 breakage cascades audited in `v0.4.0`):** Moving under `Auto LOD` currently triggers full-screen history resets (because `geometryKey` and ReSTIR `frame.geometry` hash per-instance `(lod, rtLod)` — wiping DLSS 4.5 RR, NRD, Hi-Z, ReSTIR PT/DI, and the `22 MiB` ReSTIR-PG grid while triggering CPU light-alias rebuilds), overwrites `previousModel` in `restore_previous_fast` (corrupting moving-object motion vectors), causes synchronous `vkDeviceWaitIdle` lazy BLAS hitches, lacks shadow-terminator mitigation in PT/DI, stalls Sponza tree simplification at LOD 2 (`562,736` tris) via global `SimplifyLockBorder`, and hides a `PT_NO_PREV_TLAS=1` inverse-visibility MIS bias trap if `geometryKey` is decoupled naively.
+- The engine starts with `Force LOD 0`. Use `0` for Auto LOD or `1`–`6` for manual inspection.
+- Discrete LOD changes retain global history and previous poses. PT switches to the previous TLAS for inverse visibility when the RT cut changes. Hanika and Chiang corrections apply to PT and DI. Preparing all selectable BLASes at load time costs additional memory. The Sponza tree simplification limit and cluster transitions remain open.
 - **Planned resolution ([Cluster LOD & CLAS](../phase-6.1/cluster-lod-and-clas.md) · [Temporal Stability](../phase-6.1/temporal-stability-and-restir.md)):**
   - Build crack-free **MLOD v3** Cluster LOD DAGs with `meshoptimizer v1.3` + `demo/clusterlod.h` (replacing archived `nv_cluster_lod_builder`), `24 B` vertex compression (`-600–750 MiB` Sponza geometry+AS VRAM), alpha-coverage-preserving mipmaps, and single-queue GPU-driven 3-`RasterClass` indirect mesh draws with 2-pass conservative Hi-Z.
   - Ship a dual RT backend: **`FAST_TRACE` `VK_NV_cluster_acceleration_structure` (CLAS + CBLAS)** — empirically verified on the RTX 3090 at `-24.6%` AS VRAM, `35×` faster `61 µs`/10k-cluster cut rebuilds, and `+17.6%` faster incoherent trace — alongside a clean static DAG-level `VK_KHR_acceleration_structure` fallback on AMD/Intel/non-CLAS GPUs.
-  - Fix all 7 temporal-reset cascades, enforce unjittered `<= 0.5–1.0 px` Cluster LOD with hysteresis and `rtTopologyChanged` gating (`PT_NO_PREV_TLAS` guard), add **Hanika (2021) + Chiang (2019)** dual shadow-terminator mitigation, optimize Sponza's `candle_flame_composite.comp` (`-2–3 ms`), and verify via **`VKE_LOD_STABILITY_AUDIT`** before flipping the default to **Auto Cluster LOD**.
+  - Enforce unjittered `0.5–1.0 px` cluster selection with hysteresis, optimize Sponza candle compositing and run `VKE_LOD_STABILITY_AUDIT` before switching the default to Auto Cluster LOD.
   - *Note on Wang et al. (SIGGRAPH 2026, `ReSTIR-LoD`):* Evaluated and **dropped from Phase 6.1** (zero benefit under DLSS 4.5 RR `effectiveAblation=1`, bloats the `64 B` reservoir to `80–96 B`, struggles with tiled architectural UVs, and conflicts with zero-atomic split-temporal gather); parked as a telemetry-gated Phase 7 option.
 
 ---
 
 ## Infinite Reverse-Z, VisBuffer Precision & Large-World Scale (Phase 6.1 / Phase 7)
 
-**Status:** Finite `0.01–1000` Reverse-Z (`D32_SFLOAT`) is the `v0.4.0` baseline; Infinite Reverse-Z & camera-relative matrix math are scheduled for **[Phase 6.1](../phase-6.1/infinite-reverse-z-and-precision.md)**, and full FP64/camera-relative floating-origin world rebasing (`10 km`–`100 km+`) is scheduled for **Phase 7**.
+[Phase 6.1 Task 1](../phase-6.1/task-1.md) implements infinite Reverse-Z with a 1 cm near plane, five-plane culling, relative Hi-Z depth bias, camera-centered reprojection, scene-dependent ray limits and homogeneous VisBuffer interpolation. The previous `v0.4.0` projection clipped at 1 km.
 
-- **Current baseline (`0.01–1000` Reverse-Z):** `near = 0.01 m` (`1 cm`) and `far = 1000 m` (`1 km`), verified natively compatible with local NRD `v4.18.0` (MathLib `v11`) and Streamline `2.14.16` for upgrading to infinite Reverse-Z.
-- **Phase 6.1 upgrades (`0.01 m` foreground to `10+ km` vistas from `<= 1 km` camera origin):**
-  1. **Infinite Reverse-Z projection:** Switch to $P_{22} = 0,\; P_{32} = n$ (`near = 0.01 m` kept as default — `1 mm` default is **dropped** because it adds zero FP32 Reverse-Z precision while tightening Streamline's `minRelativeLinearDepthObjectSeparation = 40.0` 10× down to `4 cm`), supplying a finite `cameraFar` sentinel (`>= 1e5f`) to Streamline.
-  2. **5-plane frustum culling:** Remove the degenerate infinite far plane in `cull.comp` (fixing a confirmed division-by-zero `NaN` at `cull.comp:96`) and `shader.task`.
-  3. **Relative Hi-Z depth bias:** Replace `-1e-6` in `shader.task:131` and zero-bias in `cull.comp:140` with relative tolerance `nearest < farthest * (1.0 - relEps)` plus `clip.z > clip.w` near-plane guard.
-  4. **Camera-relative ray/sky unprojection & `clipToPrevClip`:** Replace all 4 GPU `inverse(VP) - cameraPosition` cancellation sites with translation-free view-space unprojection, and switch `reconstruction_settings.hpp:67-69` to camera-centered `clipToPrevClip` (per Streamline `sl_matrix_helpers.h`).
-  5. **Unified dynamic ray `tMax` & `ReSTIR-PG` scale:** Replace all `31` hardcoded `1000.0` ray limits across `13` shaders with dynamic `rayTMax` (keeping the `5` NRD sun-miss `100.0` sentinels decoupled and enforcing `rayTMax <= denoisingRange < NRD_SKY_VIEWZ`), and lift `ReSTIR-PG`'s max hash cell level above `8 m`.
-  6. **Shared `vis_barycentrics.glsl` (Shifted Homogeneous Edges):** Replace perspective-divide-first barycentrics across all 4 VisBuffer decoders with Olano & Greer (1997) scale-normalized homogeneous edge equations — fixing `clip.w <= 0` near-plane straddling, removing sky-hole bugs in `mc_pathtrace.comp` and `pt_initial.comp`, and protecting exact `dUVdx/dUVdy` for Phase 6.2 Virtual Textures.
-  7. **Procedural Large-World Stress Scene (`0.05 m → 10 km`):** Added in Phase 6.1 to validate >1 km Reverse-Z, Hi-Z, continuous multi-kilometer Cluster LOD, and high-instance GPU culling.
+- **Task 7 verification** will exercise the procedural scene from 5 cm to 10 km with a scripted flythrough, high instance counts, long-range occlusion and continuous cluster transitions. The precision tests in Task 1 cover the math separately.
 - **Phase 7 upgrade (camera-relative floating origin):** Keep authoritative world transforms in `double` (FP64) on CPU and rebase GPU `instance.model`, TLAS matrices, lights, `PtPackedSurface`, ReSTIR-PT reservoir `rcPos` origin-delta shifts, and ReSTIR-PG spatial cells into camera-relative FP32 so vertex and Wächter–Binder ray-origin precision stays sub-millimeter across `10 km`–`100 km+` full camera traversal.
 
 ---

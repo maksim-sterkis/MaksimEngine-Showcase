@@ -28,8 +28,10 @@ Overview of MaksimEngine's source layout, GPU shader pipeline, offline asset too
 - **`device.hpp` / `.cpp`** & **`vulkan_hooks.hpp`**: Vulkan 1.3 instance/device creation (discrete GPU scoring, mesh shaders, descriptor indexing, scalar block layout, BDA, ray queries, `VK_EXT_memory_budget`, `VK_EXT_full_screen_exclusive`, low-latency/present-timing extensions) routed through Streamline hooks when enabled.
 - **`swapchain.hpp` / `.cpp`**: Live Mailbox / Immediate / FIFO switching without restart, two frame-owned visibility/depth/Hi-Z slots, and Win32 NVIDIA Mailbox tear-free pacing (`VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT` + pre-present fence sync).
 - **`engine.hpp` / `.cpp`** & **`pipeline.hpp` / `.cpp`**: Top-level frame orchestration across geometry/culling, TLAS builds, mutually exclusive lighting modes (`ReSTIR DI`, `4096-spp MC-PT`, `Wavefront ReSTIR PT Enhanced`), optional NRD or DLSS/RR reconstruction, post-reconstruction Sponza candle flame compositing, optional EASU/RCAS spatial upscaling, tone mapping, pre-ImGui Hi-Z finalization, and ImGui.
+- **`culling.hpp` / `.cpp`** handle discrete BLAS residency, instance gathering, cached world bounds, batch allocation, compute culling and TLAS updates.
+- **`geometry_pass.hpp` / `.cpp`** prepare temporal and lighting inputs, project emitter bounds and record the primary and recovery draws.
 - **`occlusion.hpp` / `.cpp`**: Independent previous/frozen depth history and two-pass conservative reverse-Z Hi-Z prediction/recovery.
-- **`temporal.hpp` / `.cpp`** & **`temporal_math.hpp`**: Dual-slot HDR, motion, depth, identity, and demand-driven RR/NRD guide targets (`near = 0.01 m`, `far = 1000 m`), coalesced zero-clear frame setup, and `FrameGpu` uniform packing.
+- **`temporal.hpp` / `.cpp`** & **`temporal_math.hpp`**: Dual-slot HDR, motion, depth, identity, and demand-driven RR/NRD guide targets (`near = 0.01 m`, infinite Reverse-Z), coalesced zero-clear frame setup, and `FrameGpu` uniform packing.
 - **`bsdf_math.hpp`** & **`light_alias_math.hpp`**: Shared CPU/test mirrors of Smith height-correlated GGX ($G_2$), Bounded GGX VNDF, O(1) Vose Global Alias Tables, and `32×12×16` Local Alias grids.
 - **`mc_pathtrace.hpp` / `.cpp`**: Independent progressive RGBA32f N-bounce Monte Carlo path-traced reference (`1..16` bounces).
 - **`restir_pt.hpp` / `.cpp`**, **`restir_pt_math.hpp`**, **`restir_pt_pg.hpp` / `.cpp`**: Full-resolution Wavefront Unified ReSTIR PT Enhanced (`64 B` unified reservoirs, 7-stage wavefront queues, 4 m cell+octant Bounce-2 radix sort, split FP32 temporal reuse, 2-wave Reciprocal CGNS & Disocclusion spatial reuse, fused Duplication+Shade+PG, RR uncorrelated bypass, and fixed `22.0 MiB` 4-lobe vMF ReSTIR-PG grid).
@@ -44,7 +46,7 @@ Overview of MaksimEngine's source layout, GPU shader pipeline, offline asset too
 
 ## `src/scene/` (Assets & ECS)
 
-- **`asset_pool.hpp` / `.cpp`**: Global material/texture slot remapping, `Flame_MAT` (`mask = 0x02`) flagging, emitter emission payload caching, and immutable BDA model table upload.
+- **`asset_pool.hpp` / `.cpp`**: Global material/texture slot remapping, `Flame_MAT` (`mask = 0x02`) flagging, emitter emission payload caching, and device-local model and material table uploads.
 - **`model.hpp` / `.cpp`** & **`rt_geometry.hpp`**: GLB loader, `vec4`-aligned vertex packing, material-sorted `RtMaterialRun` / `RtGeometryRecord` secondary ray-hit tables, LOD-2 flame proxy selection, and per-LOD BLAS builds.
 - **`scene.hpp` / `.cpp`** & **`scene_math.hpp`**: Frame-safe instance/light buffers, previous transforms, and screen-space candle bounds.
 - **`meshlet_payload.hpp`**, **`meshlet_builder.hpp`**, **`texture.hpp` / `.cpp`**, **`ecs.hpp` / `.cpp`**: Versioned MLOD v2 meshlet serialization, KTX2/stb_image texture streaming, and ECS Transform/MeshRenderer storage.
@@ -55,8 +57,8 @@ Overview of MaksimEngine's source layout, GPU shader pipeline, offline asset too
 
 All engine shaders compile offline with `glslc -O --target-env=vulkan1.3` and pack into `engine.pak`:
 
-- **Visibility & Culling**: `cull.comp`, `shader.task` (with `Flame_MAT` culling), `shader.mesh` / `shader_opaque.mesh`, `shader.frag` / `shader_opaque.frag`, `hiz.comp`, `occlusion_setup.comp`.
-- **Shared Geometry, BSDF & RT**: `scene_data.glsl`, `model_records.glsl`, `material_eval.glsl`, `light_sampling.glsl`, `prepare_lights.comp`, `bsdf_sampling.glsl`, `ray_cone.glsl`, `ray_visibility.glsl`, `rt_hit_eval.glsl`.
+- **Visibility & Culling**: `cull.comp`, `cull_frustum.glsl`, `shader.task` (with `Flame_MAT` culling), `shader.mesh` / `shader_opaque.mesh`, `shader.frag` / `shader_opaque.frag`, `hiz.comp`, `occlusion_setup.comp`.
+- **Shared Geometry, BSDF & RT**: `scene_data.glsl`, `model_records.glsl`, `vis_barycentrics.glsl`, `material_sample.glsl`, `material_eval.glsl`, `light_sampling.glsl`, `prepare_lights.comp`, `bsdf_sampling.glsl`, `ray_cone.glsl`, `ray_visibility.glsl`, `rt_hit_eval.glsl`.
 - **Direct Lighting & ReSTIR DI**: `deferred.comp` (+ `deferred_temporal.comp.spv`), `restir_temporal.comp`, `restir_spatial.comp`, `restir_spatial_one.comp`, `restir_shade.comp`, and shared ReSTIR GLSL helpers.
 - **Ground-Truth MC Reference**: `mc_pathtrace.comp`.
 - **Wavefront ReSTIR PT Enhanced**: `pt_pack_fast_lights.comp`, `pt_wf_gbuffer.comp`, `pt_wf_sun.comp`, `pt_wf_di.comp`, `pt_wf_di_shadow.comp`, `pt_wf_b1_trace.comp`, `pt_wf_b1_nee.comp`, `pt_wf_prefix_sum.comp`, `pt_wf_b2_idx_scatter.comp`, `pt_wf_b2_trace.comp`, `pt_wf_b2_nee.comp`, `pt_wf_slow_replay.comp`, `pt_temporal_prep.comp`, `pt_temporal_vis_resolve.comp`, `pt_temporal_slow.comp`, `pt_spatial_reciprocal.comp`, `pt_spatial_disocclusion.comp`, `pt_spatial_recip_slow.comp`, `pt_spatial_disocc_slow.comp`, `pt_final_shade.comp`, `pt_final_slow.comp`, `pt_pg_resolve.comp` (plus `_nrd`, `_static`, `_general`, and ablation variants).
@@ -66,7 +68,7 @@ All engine shaders compile offline with `glslc -O --target-env=vulkan1.3` and pa
 
 ## Build, Offline Tools & Packaging
 
-- **`CMakeLists.txt`**, **`cmake/Streamline.cmake`**, **`cmake/NRD.cmake`**: Configures the engine, `81` Release SPIR-V shaders, `159` embedded DXC NRD SPIR-V shaders, pinned Streamline `2.14.16` / NRD `v4.18.0`, offline tools, and `15` opt-in `ctest` suites (`VKE_BUILD_TESTS`).
+- **`CMakeLists.txt`**, **`cmake/Shaders.cmake`**, **`cmake/Streamline.cmake`**, **`cmake/NRD.cmake`**: Configures the engine, `81` Release SPIR-V shaders, `159` embedded DXC NRD SPIR-V shaders, pinned Streamline `2.14.16` / NRD `v4.18.0`, offline tools, and `16` opt-in `ctest` suites (`VKE_BUILD_TESTS`).
 - **`tools/`**: `model_compiler.cpp` (MLOD v2 GLB + embedded KTX2), `sandbox_assets.cpp`, `import_sponza.mjs`, `texture_compiler.cpp`, and `pak_compiler.cpp` (`engine.pak` builder).
 - **`package_release.ps1`** builds the `MaksimEngine` and `pak_compiler` targets in Release mode with `VKE_BUILD_TESTS=OFF`. It strips `MaksimEngine.exe`, packs `engine.pak`, and bundles the NVIDIA and MSVC runtimes, license notices, and optional Intel New Sponza assets in a portable ZIP. See the [README](../README.md#release-downloads-v040) for the published v0.4.0 downloads and checksums.
 

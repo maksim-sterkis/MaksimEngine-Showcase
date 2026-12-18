@@ -1,6 +1,6 @@
 # Engine Pipeline Flowchart
 
-This diagram illustrates the **v0.4.0** frame pipeline shared across Boulder, Lighting Sandbox, Two-Room Sandbox, Cornell Box, and Intel New Sponza (2022). Click the **Fullscreen** button in the top-right corner of the diagram box on GitHub to pan and zoom comfortably.
+This diagram illustrates the **Phase 6.1 Task 1** frame pipeline shared across Boulder, Lighting Sandbox, Two-Room Sandbox, Cornell Box, and Intel New Sponza (2022). Click the **Fullscreen** button in the top-right corner of the diagram box on GitHub to pan and zoom comfortably.
 
 ```mermaid
 flowchart TD
@@ -11,7 +11,7 @@ flowchart TD
         Device --> Targets["Swapchain, geometry slots, HDR, guides, NRD and PT/DI pools"]
         Main --> Assets["Preloaded Boulder, Sandbox, Two-Room, Cornell, and Sponza GLBs"]
         Assets --> BLAS["Six LOD BLAS + Sponza LOD-5 wax & LOD-2 flame proxy BLASes"]
-        Assets --> Bindless["BDA model table, RtGeometryRecord, global materials & textures"]
+        Assets --> Bindless["Device-local model and material tables, RtGeometryRecord and textures"]
     end
 
     subgraph CPU["Frame Scheduling and Input"]
@@ -19,11 +19,11 @@ flowchart TD
         Fence --> Reflex["Frame token, Reflex options & scheduling sleep"]
         Reflex --> Input["Poll input & PCL pings; update camera, transforms, UI"]
         Input --> Acquire["Reconfigure targets if needed; acquire swapchain image"]
-        Acquire --> Frame["Pack current/previous transforms, jitter & depth metadata"]
+        Acquire --> Frame["Gather transforms and scene bounds, set ray range and infinite Reverse-Z projection"]
     end
 
     subgraph Geometry["Culling and Visibility"]
-        Frame --> Cull["Object frustum pre-cull (64t) & LOD selection (Force LOD 0 default)"]
+        Frame --> Cull["Five-plane object frustum culling (64t) & LOD selection (Force LOD 0 default)"]
         Cull --> TLAS["Update/cache current & previous TLAS snapshots"]
         Frame --> Lights["Prepare world lights + Global/Local Alias Tables"]
         BLAS --> TLAS

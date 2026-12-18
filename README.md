@@ -68,7 +68,7 @@ The latest release is [**MaksimEngine v0.4.0**](https://github.com/maksim-sterki
 
 **Requirements:** A Vulkan 1.3 GPU with mesh shaders, acceleration structures, and ray queries (8 GB+ VRAM recommended for full Sponza with all add-ons). Direct Only (`ReSTIR DI`) at 1080p Native is selected on first launch; switch to ReSTIR PT Enhanced in Settings, and keep your GPU driver up to date (DLAA, DLSS, Ray Reconstruction, and Reflex require a supported NVIDIA RTX GPU and driver). Both archives ship a stripped `17.97 MiB` Release binary (zero external MinGW dependencies), a `40.24 MiB` `engine.pak` (`92` files: `81` SPIR-V shaders, `10` GLBs, `1` KTX2), NVIDIA Streamline/DLSS/RR/Reflex DLLs, notices, and Microsoft VC++ runtimes.
 
-**Controls:** `WASD` + `Space`/`Left Shift` to move · Mouse wheel for speed · `P` mouse capture · `Esc` Pause/Scenes/Settings · `T` RT shadows · `Y` RT LOD mode · `0` Auto LOD / `1`–`6` Force LOD 0–5 (defaults to Force LOD 0 until Phase 6.1) · `7`/`8`/`9` Frustum/Cone/Hi-Z culling · `F1`/`M` meshlet colors · `F2` freeze culling camera · `F3` HUD · `F4` performance · `F5` diagnostics.
+**Controls:** `WASD` + `Space`/`Left Shift` to move · Mouse wheel for speed · `P` mouse capture · `Esc` Pause/Scenes/Settings · `T` RT shadows · `Y` RT LOD mode · `0` Auto LOD / `1`–`6` Force LOD 0–5 (defaults to Force LOD 0 until the Phase 6.1 Task 8 audit) · `7`/`8`/`9` Frustum/Cone/Hi-Z culling · `F1`/`M` meshlet colors · `F2` freeze culling camera · `F3` HUD · `F4` performance · `F5` diagnostics.
 
 ---
 
@@ -81,10 +81,11 @@ The latest release is [**MaksimEngine v0.4.0**](https://github.com/maksim-sterki
 | [ReSTIR PT Enhanced](docs/rendering/restir_pt.md) | Phase 6 unified path-tracing architecture, 64B reservoir layout, wavefront stages, and ReSTIR-PG |
 | [Phase 6 Benchmarks & Verification](docs/6/task8-optimization-and-verification-report.md) | `3440×1440` benchmarks, Nsight hardware counter progression, unbiasedness, and stability audits |
 | [Phase 6 Photo Collection](docs/6/6-images.md) | 95 visual captures across Sponza, Two-Room, Sandbox, Cornell Box, denoiser shootouts, and 4096-spp references |
-| [Phase 6.1 Research](docs/phase-6.1/README.md) | Dynamic cluster LOD, temporal stability in ReSTIR, and large-world precision with infinite Reverse-Z |
+| [Phase 6.1 (Tasks 1–7 Complete)](docs/phase-6.1/README.md) | Dynamic cluster LOD, NVIDIA CLAS + Portable KHR RT, temporal stability, Infinite Reverse-Z, and Sponza flame culling (Task 8 remaining) |
+| [Phase 6.1 Task 7 & Benchmarks](docs/phase-6.1/task-7.md) | `1.067B`-triangle Large-World + Sponza scene, 50K+ scaling, F5 Geometry quality & diagnostics, non-RTX Advisor, and [224-job `3440×1440` benchmarks](docs/phase-6.1/task-7-benchmarks.md) |
 | [Phase 6.2 Research](docs/phase-6.2/README.md) | Virtual textures, out-of-core streaming, and Intel’s trillion-triangle Jungle Ruins scene |
 | [Roadmap](docs/roadmap.md) | Milestone history (Phases 0–6 / `v0.4.0`) and plans for Phases 6.1, 6.2, and 7 |
-| [Future Work](docs/planning/future-work.md) | Dynamic LOD temporal stability, infinite Reverse-Z & large-world precision, NRC/SHaRC, and multi-GPU coverage |
+| [Future Work](docs/planning/future-work.md) | Cluster LOD, geometry memory and large-world validation, NRC/SHaRC, and multi-GPU coverage |
 | [Rendering Deep Dives](docs/rendering/dlss_integration.md) | [DLSS & Ray Reconstruction](docs/rendering/dlss_integration.md) · [NRD Denoisers](docs/rendering/nrd_integration.md) · [RR Performance](docs/rendering/rr_performance.md) · [ReSTIR DI](docs/rendering/restir_di.md) · [Temporal Foundation](docs/rendering/temporal_foundation.md) · [Hi-Z Culling](docs/rendering/hiz_repair.md) |
 | [Scene & Phase 5.1 Reports](docs/5.1/5.1-images.md) | [Phase 5.1 Gallery](docs/5.1/5.1-images.md) · [Intel New Sponza](docs/5.1/new-sponza.md) · [Cornell Box](docs/5.1/cornell-box.md) · [Spatial Upscaling](docs/5.1/spatial-upscaling.md) · [Integration Validation](docs/5.1/integration-validation.md) |
 

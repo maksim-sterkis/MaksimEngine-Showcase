@@ -2,6 +2,8 @@
 
 This document presents a line-by-line root-cause audit of why `Auto LOD` (`0` key) currently breaks temporal stability in MaksimEngine `v0.4.0`, a critical evaluation of *Real-Time Level-of-Detail Rendering with ReSTIR* (Wang et al., SIGGRAPH 2026), and the complete Phase 6.1 temporal-stability stack and automated test specification.
 
+[Task 2 implementation and results](task-2.md) covers the fixes on discrete LODs. The source lines in the audit refer to `v0.4.0`. The five-scene cluster quality gate in section 5 belongs to Task 8.
+
 ---
 
 ## 1. Root-Cause Audit: The 7 Auto-LOD Breakage Cascades in `v0.4.0`

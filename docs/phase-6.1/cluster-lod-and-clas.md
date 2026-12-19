@@ -65,14 +65,14 @@ Queried directly via `vkGetPhysicalDeviceProperties2`/`Features2` on **NVIDIA Ge
 | **`VK_KHR_ray_tracing_position_fetch`** | Supported (`1`) |
 | **`VK_NV/EXT_ray_tracing_invocation_reorder`** | Exposed (`1`), **`reorderingHint = NONE (0)`** (confirms no HW SER on Ampere) |
 
-- **Shader Compiler Verification (`C:\VulkanSDK\1.4.350.0\Bin\glslc.exe`, `shaderc v2026.2` / `glslang 16.2.0`):**
+- **Shader Compiler Verification (`glslc`, Vulkan SDK `1.4.350.0`, `shaderc v2026.2` / `glslang 16.2.0`):**
   Compiling a compute shader with `#extension GL_NV_cluster_acceleration_structure : require` and `rayQueryGetIntersectionClusterIdNV(rq, true)` via `glslc -O --target-env=vulkan1.3` succeeds (**exit 0**), emits `OpCapability RayTracingClusterAccelerationStructureNV` + `OpRayQueryGetIntersectionClusterIdNV`, passes `spirv-val --target-env vulkan1.3` (**exit 0**), and runs in standard `vkCreateComputePipelines` (no SBT RT pipeline required!).
 
 ---
 
 ## 3. Live Empirical RTX 3090 CLAS Microbenchmark (Ampere GA102)
 
-A standalone Vulkan microbenchmark was executed directly on this machine's RTX 3090 (`980,000` triangles = `100` models × `100` clusters of `64v / 98t`, tracing **`4,194,304` coherent primary rays** + **`4,194,304` incoherent bounce rays** via inline `rayQueryEXT` + `rayQueryGetIntersectionClusterIdNV(rq, true)`):
+A standalone Vulkan microbenchmark was executed on the baseline RTX 3090 (`980,000` triangles = `100` models × `100` clusters of `64v / 98t`, tracing **`4,194,304` coherent primary rays** + **`4,194,304` incoherent bounce rays** via inline `rayQueryEXT` + `rayQueryGetIntersectionClusterIdNV(rq, true)`):
 
 | Backend (`980k` tris / `100` models) | Driver Worst-Case Est. | **Actual VRAM (`B/tri`)** | **Initial Build** | **Per-Frame Cut Rebuild** | **4.19M Coherent Rays** | **4.19M Incoherent Bounce Rays** | Hit & `tHash` Parity |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |

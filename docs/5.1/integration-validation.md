@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-24 *(Task 7 audit; Task 8 spatial upscaling/`24/24` SPIR-V/SIGMA removal and Task 9 `v0.3.1` packaging subsequently closed Phase 5.1 on 2026-11-25)*
 
-**Hardware / OS Baseline:** NVIDIA GeForce RTX 3090 (24 GiB VRAM), Windows, 3440×1440 (21:9 ultrawide), Release build with Force LOD 0 active (dynamic LOD stability is tracked in [Future Work](../planning/future-work.md#force-lod-0-default--dynamic-lod-temporal-stability-phase-61)).
+**Hardware / OS Baseline:** NVIDIA GeForce RTX 3090 (24 GiB VRAM), Windows, 3440×1440 (21:9 ultrawide), Release build with Force LOD 0 active (dynamic LOD stability was subsequently shipped in Phase 6.1 `v0.4.1`; see [Future Work](../planning/future-work.md#dynamic-cluster-lod--optional-phase-7-restir-lod-splatting)).
 
 ---
 

@@ -24,7 +24,7 @@ The `v0.3.1+` Sponza packages cap textures at 2048 pixels (reducing 87 `4096×40
 
 ## Benchmark Setup
 
-All benchmarks ran on an RTX 3090 (driver `621.14`, Release `-O3 -DNDEBUG`, Mailbox, **Force LOD 0** — see [Future Work](../planning/future-work.md#force-lod-0-default--dynamic-lod-temporal-stability-phase-61)) using `PhysCamera001` across steady static frames followed by a 2 m sideways / 36° camera pan. Cold Release asset loading takes `~1.01 s` for Base and `~1.68 s` across all five packages combined (`curtains` `~0.18 s`, `ivy` `~0.27 s`, `trees` `~0.22 s`, 10,000-instance `candles` `~0.04 s`).
+All benchmarks ran on an RTX 3090 (driver `621.14`, Release `-O3 -DNDEBUG`, Mailbox, **Force LOD 0** — dynamic LOD stability subsequently shipped in Phase 6.1 `v0.4.1`, see [Future Work](../planning/future-work.md#dynamic-cluster-lod--optional-phase-7-restir-lod-splatting)) using `PhysCamera001` across steady static frames followed by a 2 m sideways / 36° camera pan. Cold Release asset loading takes `~1.01 s` for Base and `~1.68 s` across all five packages combined (`curtains` `~0.18 s`, `ivy` `~0.27 s`, `trees` `~0.22 s`, 10,000-instance `candles` `~0.04 s`).
 
 ## Add-on sweep
 

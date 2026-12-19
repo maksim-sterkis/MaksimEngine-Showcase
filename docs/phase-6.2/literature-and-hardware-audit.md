@@ -1,6 +1,6 @@
 # Phase 6.2 Research: 2023–2026 VT Literature Survey & Live RTX 3090 Hardware/Codebase Audit
 
-All external citations below were verified directly against primary sources, and all hardware/codebase facts were captured live from this machine's **NVIDIA GeForce RTX 3090 (Driver `621.47`, Vulkan `1.4.357`, SDK `1.4.350.0`)** and the `v0.4.0` workspace.
+All external citations below were verified directly against primary sources, and all hardware/codebase facts were captured live from the baseline **NVIDIA GeForce RTX 3090 (Driver `621.47`, Vulkan `1.4.357`, SDK `1.4.350.0`)**.
 
 ---
 
